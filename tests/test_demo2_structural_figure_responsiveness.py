@@ -26,8 +26,13 @@ class StructuralFigureResponsivenessTests(unittest.TestCase):
                     'name="viewport" content="width=device-width, initial-scale=1"',
                     html,
                 )
-                self.assertIn("main { width: 100%; max-width: none;", html)
-                self.assertIn(".plot { width: 100%;", html)
+                if figure.name == "retaining-wall-median-day.html":
+                    self.assertIn("main { width:100%; max-width:1520px; margin:0 auto;", html)
+                    self.assertIn("#chart { width:100%; min-width:0; height:clamp(480px,66vh,760px);", html)
+                    self.assertIn("#chart { height:390px; }", html)
+                else:
+                    self.assertIn("main { width: 100%; max-width: none;", html)
+                    self.assertIn(".plot { width: 100%;", html)
                 self.assertIn('src="weather/assets/plotly-2.35.2.min.js"', html)
                 self.assertIn('"review_status":"VALIDÉ"', html)
                 self.assertNotIn("EXÉCUTÉ_NON_VALIDÉ", html)

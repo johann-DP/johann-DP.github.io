@@ -264,6 +264,27 @@ class CrackAnalysisTests(unittest.TestCase):
         recent = run_node("spec", measurements=self.measurements, options={"period": "year"})
         self.assertTrue(all(item["x"] >= "2026-01-01" for item in recent["layout"]["annotations"]))
 
+    def test_dotted_connectors_join_only_adjacent_calculated_plateaus(self):
+        for level in ("low", "medium", "high"):
+            variant = self.analysis["models"]["robust_plateaus"]["variants"][level]
+            for width in (375, 1366):
+                with self.subTest(level=level, width=width):
+                    spec = run_node("spec", measurements=self.measurements,
+                                    options={"complexity": level, "width": width})
+                    connectors = spec["layout"]["shapes"]
+                    self.assertEqual(len(connectors), len(variant["segments"]) - 1)
+                    for line, previous, following in zip(connectors, variant["segments"], variant["segments"][1:]):
+                        self.assertEqual(line, {
+                            "type": "line", "xref": "x", "yref": "y", "layer": "below",
+                            "x0": previous["x"][1], "y0": previous["y"][1],
+                            "x1": following["x"][0], "y1": following["y"][0],
+                            "line": {"color": "#00867a", "width": 2, "dash": "dot"},
+                        })
+                    self.assertEqual(spec["data"][-1]["x"], self.measurements["x"])
+                    self.assertEqual(spec["data"][-1]["y"], self.measurements["y"])
+        trends = run_node("spec", measurements=self.measurements, options={"model": "segment_trends"})
+        self.assertEqual(trends["layout"]["shapes"], [])
+
     def test_browser_interception_and_error_handling(self):
         result = subprocess.run(
             ["node", "--test-reporter=tap", str(ROOT / "tests/test_demo2_crack_analysis.cjs")],

@@ -5,7 +5,9 @@ No source data, candidate release or public figure is written by these tests.
 """
 from datetime import datetime, timedelta
 import importlib.util
+import json
 from pathlib import Path
+import subprocess
 import sys
 import unittest
 
@@ -26,6 +28,30 @@ def fixture_helpers():
 
 def payload(document):
     return refresh._json_assignment(document, b"payload")[0]
+
+
+def rendered_joint(document, width):
+    """Run the real inline renderer with a minimal DOM; no network or Plotly mock layout."""
+    script = r"""
+const fs = require('node:fs'), vm = require('node:vm');
+const input = JSON.parse(fs.readFileSync(0, 'utf8'));
+const source = input.html.match(/<script>\s*([\s\S]+?)<\/script>/)[1];
+let result;
+const Plotly = {newPlot: (element, data, layout, config) => {result = {data, layout, config};}};
+const context = {structuredClone, Plotly, window: {Plotly},
+  document: {getElementById: () => ({getBoundingClientRect: () => ({width: input.width})})},
+  ResizeObserver: class {observe() {}}};
+vm.runInNewContext(source, context);
+process.stdout.write(JSON.stringify(result));
+"""
+    result = subprocess.run(
+        ["node", "-e", script],
+        input=json.dumps({"html": document.decode(), "width": width}),
+        capture_output=True, text=True, timeout=15, check=False,
+    )
+    if result.returncode:
+        raise AssertionError(result.stderr)
+    return json.loads(result.stdout)
 
 
 def next_joint_acquisition(active, helpers):
@@ -83,6 +109,37 @@ class VisualRefinementTests(unittest.TestCase):
         self.assertEqual(payload(changed)["data"][1]["y"], payload(candidate)["data"][1]["y"])
         with self.assertRaisesRegex(refresh.RefreshError, "SKELETON_DIVERGED"):
             refresh.refresh_manual(self.active, changed)
+
+    def test_joint_spacing_changes_only_annotation_positions_in_all_three_modes(self):
+        for width, mode, offsets in ((1200, "desktop", [65, 98, 145]),
+                                     (700, "tablet", [55, 88, 134]),
+                                     (360, "mobile", [54, 94, 168])):
+            with self.subTest(mode=mode):
+                original = payload(self.active)
+                rendered = rendered_joint(self.active, width)
+                self.assertEqual(rendered["data"], original["data"])
+                expected = original["layouts"][mode]
+                expected["width"] = width
+                expected["height"] = round(width * .6) if mode == "desktop" else 620 if mode == "tablet" else 720
+                expected["annotations"][0]["yshift"] = 8
+                for annotation, offset in zip(expected["annotations"][2:], offsets):
+                    annotation["y"] = expected["yaxis"]["domain"][0]
+                    annotation["yshift"] = -offset
+                self.assertEqual(rendered["layout"], expected)
+
+    def test_next_acquisition_preserves_the_pixel_spacing_and_exact_refitted_text(self):
+        candidate = next_joint_acquisition(self.active, self.helpers)
+        refreshed = refresh.refresh_manual(self.active, candidate)
+        for width in (1200, 700, 360):
+            with self.subTest(width=width):
+                before = rendered_joint(self.active, width)
+                after = rendered_joint(refreshed, width)
+                mode = "desktop" if width >= 900 else "tablet" if width >= 560 else "mobile"
+                self.assertEqual(after["data"], payload(refreshed)["data"])
+                self.assertEqual([a["text"] for a in after["layout"]["annotations"]],
+                                 [a["text"] for a in payload(refreshed)["layouts"][mode]["annotations"]])
+                self.assertEqual([a.get("yshift") for a in after["layout"]["annotations"]],
+                                 [a.get("yshift") for a in before["layout"]["annotations"]])
 
 
 if __name__ == "__main__":

@@ -236,6 +236,14 @@
       yaxis: {title: {text: "Ouverture (mm)", standoff: mobile ? 8 : 14}, gridcolor: "#fff", zerolinecolor: "#bacbdd", automargin: true, tickformat: ".2f"},
       uirevision: `${VERSION}:${modelId}:${complexity}:${options.period || "all"}:${analysis.source.sample_count}:${last}`};
     layout.annotations = readings ? plateauAnnotations(variant, start, last, mobile) : [];
+    // These visual links span the observation gap, not a known physical jump date.
+    // They are separate shapes so neither the fit nor the measured series changes.
+    layout.shapes = readings ? variant.segments.slice(1).map((segment, index) => ({
+      type: "line", xref: "x", yref: "y", layer: "below",
+      x0: variant.segments[index].x[1], y0: variant.segments[index].y[1],
+      x1: segment.x[0], y1: segment.y[0],
+      line: {color: "#00867a", width: 2, dash: "dot"}
+    })) : [];
     if (start) {
       layout.xaxis.range = [start, last];
       const selected = analysis.measurements.y.filter((_, index) => analysis.measurements.x[index] >= start);
