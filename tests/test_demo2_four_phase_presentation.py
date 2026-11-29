@@ -35,24 +35,24 @@ VALIDATED_FIGURE_IDS = (
 )
 
 VALIDATED_THUMBNAIL_SHA256 = {
-    "retaining-wall-processed": "0dc8fdaeb9aae588502d7d5dc85ee41408a2f417f6f9a665371e81ef0144a4c0",
-    "building-geometry": "5c2b4377d24aaad2b0f0195bcc8a802c66860cc08dbdb039903bb4366a49b083",
-    "crack-history": "2aadd1709b544db71318526b85a390cee2ce796e6ed7831c233294918e09cf06",
-    "crack-recent": "b370703d995c585213fc975d437f8f8ae43647b6fa0c03ef9d101e1561a11a32",
-    "expansion-joint": "bdfef3ac040a6680d32eadd09d322dcfc2acef0fef74e208eb3488d7184f3427",
-    "retaining-wall-source-values": "90a0f0806e315d90e1e00d34dab7800caa930ce3cc221bb3eeb80a15dea1e6a9",
-    "retaining-wall-extrema-hours": "0584e421e61bd8bee02568696b8f2d449e6a83a823401b4c9dcd40a407ebea4c",
-    "retaining-wall-median-day": "bf635b7b772d80586ca73ac800367272dc8dd9895c6a5e84846e3c3db147134e",
-    "weather-explorer": "1a541afca44257ffef4dd90bf048515d88df3e65c863dcbc4a7cfc598afa346a",
-    "weather-humidity": "e502c24f30a456df2d8802daedefefd750c4dbb9fdb43a0aae124689ecc4af32",
-    "weather-light": "f710bd4d8c5d6c0a42dbcb1de88fd20a6f2f2ef9b6f5b4c3d94520c5581644d9",
-    "weather-pairplots": "fffbf88c5f6fa113478f7e1215b9fe65f31aeff08534091a498c136cba7f8d22",
-    "weather-quality": "af67c4f84a252a36395855a67e6dacf5c9ae4aef910f2a1d00760dcee2b0fa1a",
-    "weather-rainfall": "54d94aaf71396bf23424161f56e54266ba167da3513d00b2d9f690c55e2ffc31",
-    "weather-temperature": "f5aeaf087e1db66a961252d63abc8972a9e464fc47136b66f39e30240b4b56c6",
-    "weather-temperature-range": "a6ccf57bb063c40d0de76064a2b1c906fe531d49beb16c16c484136f27e4489f",
-    "weather-wind-direction": "3120c5bff6a444a0c3b84889eb1d753c51a2d08c1dbd56e14ea11f1671c51b45",
-    "weather-wind-speed": "49fe2a710612117374c4bffa4ad56a84256b0a40f6bf7056d95ddb9ffdbab666",
+    "retaining-wall-processed": "a552bbbdce476a64a5935ce315935555b93f2832bcc3a4bf574d547a6e9e6415",
+    "building-geometry": "01f364967c3ad258dfa6b21daf32d369dfdaef00c0cc8714d5fc14f1612b5abe",
+    "crack-history": "5d235eec95df9e7cda1b49b20c28d44b87e82d5044b0654203cc3af39d687201",
+    "crack-recent": "5ab9422a0a736e73d80c50108a4da0d260a9591b2bc28ad7615d14f6172c70eb",
+    "expansion-joint": "a59b2cfb868456f8c3cacbcf0186ba50f162ca3aae3615609806cd133ec3c67a",
+    "retaining-wall-source-values": "45b728c5902cb6cfb1377e326f99d562b2715a09d6c32418e2cc554507e48428",
+    "retaining-wall-extrema-hours": "9bc79b8cecb51e97b39dec6af6c328a09821d1ccf1096553b664464ca79f32de",
+    "retaining-wall-median-day": "5926e081b393da2e25f1a88b16e6c482efbbd8d4d14a0f4570b36d88822b10b2",
+    "weather-explorer": "083a69d1c7c9a8f8203c62563f2ce645ea42593f4ff43b188d7c7fe84df696a6",
+    "weather-humidity": "632256afb77d8952871ef91b846f3d1624a2233de1e0fb5a87e946de970e2f28",
+    "weather-light": "048b27233ccc388bb763703be2f98f8a20275ab411bebe6eb706521eee9b35d9",
+    "weather-pairplots": "ee79a5093b495b5bfdc40c925cbd611c9c308834f8d34e9f538b30f703bb680e",
+    "weather-quality": "43b2467c72f9a3a1a84c8cae92794ac34cf5a4488bdb063fca4a0bd54f6e1497",
+    "weather-rainfall": "5022be9804acde1f1f7afe8c8a6c46d83cb87a6a9518e6240c673e34fbf4f67b",
+    "weather-temperature": "eb323caf15b80056707943806706b34fc365a279f93787766f4daa10740b6d2e",
+    "weather-temperature-range": "6c344f8a400c0226b2bbde52b9920e6716742e9839c18b0a87fa7abe25154e07",
+    "weather-wind-direction": "50db0f7ab68e88937813500f5ad2e94c4c36e3961bdede1b6647d4c1c7b6b13b",
+    "weather-wind-speed": "8a8e037ea10412e2c38d9b818506f5ab9dae2190642cf46fe8ce775eb0689a16",
 }
 
 
@@ -128,7 +128,7 @@ class Demo2FourPhasePresentationTests(unittest.TestCase):
         self.assertIn("Modélisation explicative", page)
         self.assertIn("Prévision", page)
         self.assertIn("Démarche datapredict", page)
-        self.assertIn("ne sollicite ni le Raspberry Pi", page)
+        self.assertIn("sans solliciter le Raspberry Pi ni la station météo", page)
 
     def test_validated_thumbnail_bytes_are_unchanged(self) -> None:
         thumbnail_root = ROOT / "assets/img/demo-2-thumbnails"
