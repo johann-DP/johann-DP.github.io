@@ -23,7 +23,7 @@ function fixture() {
     set innerHTML(value) {
       this.html = value;
       if (!value.includes("data-control=\"model\"")) return;
-      for (const part of ["plot", "stats", "method", "legend", "error"]) this.parts[part] = new Element("div");
+      for (const part of ["plot", "stats", "method", "legend", "error", "palierdetails", "paliers"]) this.parts[part] = new Element("div");
       for (const [key, initial] of [["model", "robust_plateaus"], ["complexity", "medium"], ["period", "all"]]) {
         this.controls[key] = new Element("select"); this.controls[key].value = initial;
       }
@@ -85,6 +85,8 @@ test("new source measurements recompute controls, partitions and visible points"
   await f.window.Plotly.newPlot(f.target, [f.source]);
   const panel = f.target.sibling;
   assert.equal(panel.dataset.sampleCount, "24");
+  assert.equal(panel.parts.palierdetails.hidden, false);
+  assert.ok(panel.parts.paliers.innerHTML.includes("+0,200 mm"));
   f.source.x.push("2026-06-18T00:00:00"); f.source.y.push(30.5);
   await f.window.Plotly.react(api.TARGET, [f.source]);
   assert.equal(panel.dataset.sampleCount, "25");
@@ -95,6 +97,8 @@ test("new source measurements recompute controls, partitions and visible points"
   panel.controls.model.value = "segment_trends";
   f.listeners.find(listener => listener.element === panel.controls.model).callback();
   assert.equal(panel.dataset.model, "segment_trends");
+  assert.equal(panel.parts.palierdetails.hidden, true);
+  assert.equal(panel.parts.paliers.innerHTML, "");
 });
 
 test("invalid refresh fails closed instead of rendering a retired or stale curve", async () => {
@@ -108,6 +112,7 @@ test("invalid refresh fails closed instead of rendering a retired or stale curve
   assert.equal(panel.parts.plot.hidden, true);
   assert.equal(panel.parts.stats.hidden, true);
   assert.equal(panel.parts.method.hidden, true);
+  assert.equal(panel.parts.palierdetails.hidden, true);
   assert.equal(panel.dataset.lastObservation, undefined);
   assert.equal(f.target.hidden, true);
   assert.equal(f.errors.length, 1);
@@ -117,4 +122,5 @@ test("invalid refresh fails closed instead of rendering a retired or stale curve
   assert.equal(panel.parts.plot.hidden, false);
   assert.equal(panel.parts.stats.hidden, false);
   assert.equal(panel.parts.method.hidden, false);
+  assert.equal(panel.parts.palierdetails.hidden, false);
 });

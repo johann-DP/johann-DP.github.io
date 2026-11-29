@@ -154,6 +154,9 @@ ACTIVE_SEO_MARKERS = (
 # 2026-11-29: owner-approved crack/extrema renderers, all 21 current thumbnails
 # and matching Demo 2 public descriptions. Only their reviewed snapshot and two
 # HTML skeleton hashes change; frozen releases and all protection rules remain.
+# Same-day owner refinements restore plateau readings, enlarge extrema with a
+# 30-minute default, recapture 13 thumbnails without letterboxing, and recolor
+# only the joint fit. Numerical models and frozen releases remain unchanged.
 DEFAULT_BASELINE: dict[str, Any] = {
     "contract_id": "DATAPREDICT-NERIVANE-SITE-STATES-V1",
     "source_commit": "a0cfc1dda472e1d7b592a5f23a5bfc06b3515f7c",
@@ -165,10 +168,10 @@ DEFAULT_BASELINE: dict[str, Any] = {
     },
     "maintenance_catalogue_fragment_sha256": "24f984b4ce8bfe678b0dc175331337623fd9c9fae2cde36a900dcd78d69d90f1",
     "catalogue_outside_sha256": "8d834bb4acc87c82e835895f0f2b6a69a392f05fd6d324996ff9ecab8f24f8ca",
-    "protected_snapshot_sha256": "4461363067c0f054249eacc00b100db51d4e55ff202304750811abd9644560e5",
+    "protected_snapshot_sha256": "c2c3ad547d84bdd3c68d65efb01d4c9cba60cf254b590b26fe745c0461ecab38",
     "demo2_rotating_skeletons": {
         "fissure-recente-meme-format.html": "31adafb7971be8404356ed868992d6cd723a7543a2bd3777f4b6704e94dfcbbf",
-        "joint-dilatation-rendu-site.html": "8388bce3bad500c641b27768201f6749337c5d79b29811d4bb578642987a2ea2",
+        "joint-dilatation-rendu-site.html": "6d4f6099e94e2b9922dae75552053d6b4fbd1f47f75f41014153514b459072e1",
         "retaining-wall-extrema-hours.html": "d4d116c6bfbe839ddf87f23879d79b3f833e6fefed045f6b14ff1e3ce6fa909d",
         "retaining-wall-median-day.html": "c59bac6616d7d9ad97f6aac24d9f7645bb665c6203df0203aabb362b4649044b",
         "retaining-wall-sensor-processed-v2.html": "4757bb395ad44010053340028f2bc39b130775425685f01fe828e303b9851064",

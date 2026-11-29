@@ -21,6 +21,12 @@ const request = JSON.parse(fs.readFileSync(0, 'utf8'));
 let answer;
 if (request.action === 'analyze') answer = api.analyze(request.measurements);
 else if (request.action === 'spec') answer = api.figureSpec(api.analyze(request.measurements), request.options);
+else if (request.action === 'plateaus') {
+  const analysis = api.analyze(request.measurements);
+  const variant = analysis.models.robust_plateaus.variants.medium;
+  answer = {readings: api.plateauReadings(variant), table: api.plateauTableHTML(variant),
+    spec: api.figureSpec(analysis, request.options), unchanged: JSON.stringify(analysis) === JSON.stringify(api.analyze(request.measurements))};
+}
 else if (request.action === 'extract') {
   const before = JSON.stringify(request.traces);
   const measurements = api.sourceMeasurements(request.traces);
@@ -211,6 +217,52 @@ class CrackAnalysisTests(unittest.TestCase):
         self.assertIn("max-width:none", presentation["css"])
         self.assertIn("<details>", presentation["markup"])
         self.assertIn("Aucun réglage", presentation["markup"])
+
+    def test_plateau_durations_and_signed_jumps_are_exact_and_explained(self):
+        first = datetime(2026, 1, 1)
+        measurements = {
+            "x": [(first + timedelta(days=7 * i)).isoformat() for i in range(24)],
+            "y": [30] * 8 + [30.4] * 8 + [30.2] * 8,
+        }
+        for width in (375, 1366):
+            with self.subTest(width=width):
+                result = run_node("plateaus", measurements=measurements, options={"width": width})
+                self.assertTrue(result["unchanged"])
+                readings = result["readings"]
+                self.assertEqual([row["duration_days"] for row in readings], [49, 49, 49])
+                self.assertEqual([row["duration_text"] for row in readings], ["49 jours"] * 3)
+                self.assertEqual([row["jump_text"] for row in readings], ["Premier palier", "+0,400 mm", "−0,200 mm"])
+                self.assertAlmostEqual(readings[1]["jump_mm"], .4)
+                self.assertAlmostEqual(readings[2]["jump_mm"], -.2)
+                annotations = result["spec"]["layout"]["annotations"]
+                durations = [item for item in annotations if item["name"].startswith("duration-")]
+                jumps = [item for item in annotations if item["name"].startswith("jump-")]
+                self.assertEqual([item["text"] for item in durations], ["49 j"] * 3)
+                self.assertEqual([item["text"] for item in jumps], ["+0,400 mm", "−0,200 mm"])
+                self.assertEqual([item["x"] for item in jumps], ["2026-02-22T12:00:00", "2026-04-19T12:00:00"])
+                for item in annotations:
+                    self.assertTrue(item["captureevents"])
+                    self.assertIn("Durée observée : 49 jours", item["hovertext"])
+                    self.assertIn("première et la dernière mesure", item["hovertext"])
+                for item in jumps:
+                    self.assertIn("Niveau suivant − niveau précédent", item["hovertext"])
+                    self.assertIn("date physique inconnue", item["hovertext"])
+                for text in ("49 jours", "+0,400 mm", "−0,200 mm", "+ indique une hausse, − un repli"):
+                    self.assertIn(text, result["table"])
+                self.assertIn("Durée observée : 49 jours", result["spec"]["data"][0]["customdata"][0])
+
+    def test_annotations_follow_current_partition_and_do_not_leak_into_trends(self):
+        for level in ("low", "medium", "high"):
+            result = run_node("plateaus", measurements=self.measurements, options={"complexity": level})
+            annotations = result["spec"]["layout"]["annotations"]
+            variant = self.analysis["models"]["robust_plateaus"]["variants"][level]
+            self.assertEqual(len(annotations), 2 * len(variant["segments"]) - 1)
+            for annotation, segment in zip([a for a in annotations if a["name"].startswith("duration-")], variant["segments"]):
+                self.assertEqual(annotation["text"], f'{segment["duration_days"]:g} j')
+        trends = run_node("spec", measurements=self.measurements, options={"model": "segment_trends"})
+        self.assertEqual(trends["layout"]["annotations"], [])
+        recent = run_node("spec", measurements=self.measurements, options={"period": "year"})
+        self.assertTrue(all(item["x"] >= "2026-01-01" for item in recent["layout"]["annotations"]))
 
     def test_browser_interception_and_error_handling(self):
         result = subprocess.run(

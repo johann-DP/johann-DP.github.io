@@ -7,6 +7,7 @@
 }(typeof window === "object" ? window : globalThis, function () {
   "use strict";
   const VERSION = "circular-extrema-v1";
+  const DEFAULT_BANDWIDTH = 30;
   const TARGET = "extrema-hours";
   const COLORS = { minimum: "#2676b9", maximum: "#00867a" };
   const mountedSchedulers = new WeakMap();
@@ -118,6 +119,12 @@
     return `${String(Math.floor(minutes / 60)).padStart(2, "0")} h ${String(minutes % 60).padStart(2, "0")}`;
   }
   function day(value) { return value.split("-").reverse().join("/"); }
+  function chartHeight(viewportHeight, viewportWidth) {
+    const height = Number.isFinite(viewportHeight) && viewportHeight > 0 ? viewportHeight : 800;
+    const mobile = viewportWidth <= 540, tablet = viewportWidth <= 850;
+    const lower = mobile ? 360 : tablet ? 420 : 480, upper = mobile ? 520 : tablet ? 650 : 760;
+    return Math.round(Math.max(lower, Math.min(upper, height * (tablet ? .62 : .66))));
+  }
   function methodText(model, bandwidth) {
     const excluded = Number.isInteger(model.excluded_day_count) ? ` ${model.excluded_day_count} journées ne permettent pas de retenir une paire d’extrema avec la méthode de détection appliquée.` : "";
     return [
@@ -169,19 +176,19 @@
 #demo2-extrema-analysis .d2e-card{border:1px solid #d7e3ed;border-radius:9px;min-width:0;background:#fff;overflow:hidden}
 #demo2-extrema-analysis h2{font-size:16px;color:#213b64;font-weight:650;margin:0;padding:17px 18px 0}
 #demo2-extrema-analysis .d2e-stats{padding:8px 18px 0;font-size:12px;line-height:1.6;min-height:56px}#demo2-extrema-analysis .d2e-stats strong{display:block;font-size:15px;color:#213b64}
-#demo2-extrema-analysis .d2e-plot{width:100%;height:360px;min-width:0}
+#demo2-extrema-analysis .d2e-plot{width:100%;height:clamp(480px,66vh,760px);min-width:0}
 #demo2-extrema-analysis .d2e-key{display:flex;gap:10px 22px;flex-wrap:wrap;margin:13px 0;font-size:12px}#demo2-extrema-analysis .d2e-key span{display:flex;align-items:center;gap:7px}
 #demo2-extrema-analysis .d2e-key i{width:21px;display:inline-block}#demo2-extrema-analysis .d2e-bars{height:11px;background:#89afcb}#demo2-extrema-analysis .d2e-line{border-top:2px solid #2676b9}#demo2-extrema-analysis .d2e-mode{border-top:2px dotted #415a77}
 #demo2-extrema-analysis .d2e-reading{display:grid;grid-template-columns:1fr 1fr;gap:26px;margin:20px 0}#demo2-extrema-analysis h3{font-size:15px;color:#213b64;margin:0 0 6px}#demo2-extrema-analysis .d2e-reading p{font-size:13px;margin:0}
 #demo2-extrema-analysis details{margin-top:18px;border-top:1px solid #d7e3ed;padding-top:14px;font-size:13px}#demo2-extrema-analysis summary{cursor:pointer;font-weight:600;color:#213b64;padding:4px 0}
 #demo2-extrema-analysis .d2e-method p{margin:10px 0}#demo2-extrema-analysis [hidden]{display:none!important}
 #demo2-extrema-analysis #d2e-error{padding:12px 14px;border:1px solid #dca6a6;border-radius:6px;background:#fff1f1;color:#8b2929}
-@media(max-width:850px){#demo2-extrema-analysis .d2e-grid{grid-template-columns:1fr}#demo2-extrema-analysis .d2e-plot{height:330px}}
-@media(max-width:540px){#demo2-extrema-analysis{font-size:13px}#demo2-extrema-analysis .d2e-toolbar label{min-width:100%}#demo2-extrema-analysis .d2e-reading{grid-template-columns:1fr;gap:18px}#demo2-extrema-analysis .d2e-plot{height:310px}#demo2-extrema-analysis .d2e-pill{font-size:11px}}
+@media(max-width:850px){#demo2-extrema-analysis .d2e-grid{grid-template-columns:1fr}#demo2-extrema-analysis .d2e-plot{height:clamp(420px,62vh,650px)}}
+@media(max-width:540px){#demo2-extrema-analysis{font-size:13px}#demo2-extrema-analysis .d2e-toolbar label{min-width:100%}#demo2-extrema-analysis .d2e-reading{grid-template-columns:1fr;gap:18px}#demo2-extrema-analysis .d2e-plot{height:clamp(360px,62vh,520px)}#demo2-extrema-analysis .d2e-pill{font-size:11px}}
 `;
   const MARKUP = `<div class="d2e-heading"><div><p class="d2e-eyebrow">Capteur du mur côté route</p><h1>À quelles heures surviennent les extrema ?</h1></div><span class="d2e-pill" id="d2e-count"></span></div>
 <p class="d2e-lead">Les barres regroupent les heures des minima et des maxima par demi-heure. La courbe fait ressortir leur concentration principale sans supprimer les horaires secondaires.</p>
-<div class="d2e-toolbar"><label>Lecture de la distribution<select id="d2e-view"><option value="concentration">Concentration de 50 % des journées</option><option value="none">Distribution seule, sans intervalle</option></select></label><label>Lissage circulaire<select id="d2e-bandwidth"><option value="30">30 minutes</option><option value="45" selected>45 minutes</option><option value="60">60 minutes</option></select></label></div>
+<div class="d2e-toolbar"><label>Lecture de la distribution<select id="d2e-view"><option value="concentration">Concentration de 50 % des journées</option><option value="none">Distribution seule, sans intervalle</option></select></label><label>Lissage circulaire<select id="d2e-bandwidth"><option value="${DEFAULT_BANDWIDTH}" selected>${DEFAULT_BANDWIDTH} minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option></select></label></div>
 <label class="d2e-points"><input type="checkbox" id="d2e-points"> Montrer chaque journée au pied du graphique</label><p id="d2e-error" role="alert" hidden></p><p class="d2e-notice" id="d2e-explanation"></p>
 <div class="d2e-grid"><article class="d2e-card"><h2>Minimum quotidien</h2><div class="d2e-stats" id="d2e-minimum-stats"></div><div class="d2e-plot" id="d2e-minimum-plot" role="img" aria-label="Distribution des heures des minima quotidiens"></div></article><article class="d2e-card"><h2>Maximum quotidien</h2><div class="d2e-stats" id="d2e-maximum-stats"></div><div class="d2e-plot" id="d2e-maximum-plot" role="img" aria-label="Distribution des heures des maxima quotidiens"></div></article></div>
 <div class="d2e-key"><span><i class="d2e-bars"></i>Journées observées</span><span><i class="d2e-line"></i>Distribution lissée</span><span><i class="d2e-mode"></i>Pic de concentration</span></div>
@@ -230,6 +237,9 @@
       const jobs = [];
       for (const kind of ["minimum", "maximum"]) {
         const node = $(`d2e-${kind}-plot`), value = figure(model.distributions[kind], kind, bandwidth, view, points, node.clientWidth < 540);
+        const height = chartHeight(window.innerHeight, window.innerWidth);
+        node.style.height = `${height}px`;
+        value.layout.height = height;
         const arc = value.curve.arc50, stats = $(`d2e-${kind}-stats`);
         stats.replaceChildren();
         const strong = document.createElement("strong"); strong.textContent = `Pic de concentration : ${hour(value.curve.mode_hours)}`; stats.appendChild(strong);
@@ -269,5 +279,5 @@
     plotly.Plots.resize = function (target) {return isTarget(target) ? Promise.resolve(legacyNode()) : originalResize.apply(this, arguments);};
     plotly.demo2ExtremaAnalysis = VERSION;
   }
-  return {VERSION, checkedHours, circularDensity, shortestModeArc, histogram, metadataFromSource, prepare, curveFor, hour, methodText, figure, createRenderScheduler, install, MARKUP, STYLES};
+  return {VERSION, DEFAULT_BANDWIDTH, checkedHours, circularDensity, shortestModeArc, histogram, metadataFromSource, prepare, curveFor, hour, chartHeight, methodText, figure, createRenderScheduler, install, MARKUP, STYLES};
 }));
