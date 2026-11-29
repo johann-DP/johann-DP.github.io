@@ -21,14 +21,14 @@
     {
       "path": "legacy/meteo_humidity.html",
       "role": "responsive_html_master",
-      "sha256": "eb0b0e2a0d6433dabb041b62eecdf596713472da4a53616e1b876b66ad252ef3",
-      "size_bytes": 18160404
+      "sha256": "71d2ba5cbd268b4ace103ee465ad21c4cedb87030f36e274f798c03547e452ac",
+      "size_bytes": 18160519
     },
     {
       "path": "legacy/meteo_light_uv.html",
       "role": "responsive_html_master",
-      "sha256": "7aa4457d2fc0be2d68c19851b2aaf3a6b4d4a96a7b629acb0f1df38fd0780fef",
-      "size_bytes": 6253934
+      "sha256": "28333034cadf91d4cd384eaa9b5ba6f602c9b4dac983796908c7cf9c3da7b691",
+      "size_bytes": 6254049
     },
     {
       "path": "legacy/meteo_pairplots.html",
@@ -39,20 +39,20 @@
     {
       "path": "legacy/meteo_precipitation.html",
       "role": "responsive_html_master",
-      "sha256": "6947ea7d2e74fb2b7964de97ab4d5a5b9dda79c84ca112ad6cabe3374a8ec511",
-      "size_bytes": 1753345
+      "sha256": "b19360072a68e450a059f99426f3f961b8b0a63367ddda78084f3fbe362560ee",
+      "size_bytes": 1753460
     },
     {
       "path": "legacy/meteo_temp_minmax.html",
       "role": "responsive_html_master",
-      "sha256": "1953d0e9f78a989bec93adbe182a146912b8bd3266d6d514d9b18dd6e893c19a",
-      "size_bytes": 8105554
+      "sha256": "35e3a053cd8f5c29a5eb30c10230996183aff10fec60c2f8a4e7c8ec7bd4c6e2",
+      "size_bytes": 8105669
     },
     {
       "path": "legacy/meteo_temperature.html",
       "role": "responsive_html_master",
-      "sha256": "7adf62632b4961591eef66848d4e4cce5f530db7039119215b2d90e10cdc9af9",
-      "size_bytes": 4069376
+      "sha256": "fe7eeb2da21f70cd35f7ec73d21fcd36fdd1146f1ae5371b611853627c38b280",
+      "size_bytes": 4069491
     },
     {
       "path": "legacy/meteo_wind_dir.html",
@@ -63,8 +63,8 @@
     {
       "path": "legacy/meteo_wind_speed.html",
       "role": "responsive_html_master",
-      "sha256": "0cbccd364b1a2daf05a95a26f8a730619ac402c68fa48c305e6c822a6925f6ba",
-      "size_bytes": 2117886
+      "sha256": "719a22e2665b4061cbd3efc6306a4519cf373f544a3759ef4204f030fc5391b7",
+      "size_bytes": 2118001
     },
     {
       "path": "complements/meteo_explorateur_toutes_mesures.html",

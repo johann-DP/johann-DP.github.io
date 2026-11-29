@@ -39,6 +39,15 @@ LEGACY = (
     "meteo_light_uv.html", "meteo_precipitation.html", "meteo_wind_speed.html",
     "meteo_wind_dir.html", "meteo_pairplots.html",
 )
+WEATHER_CLOCK_SCRIPT = (
+    b'  <script src="/assets/js/demo2-weather-clock.js" '
+    b'data-weather-display-clock="source-offset-to-paris-v1"></script>\n'
+)
+WEATHER_CLOCK_TARGETS = frozenset({
+    "meteo_temperature.html", "meteo_temp_minmax.html", "meteo_humidity.html",
+    "meteo_light_uv.html", "meteo_precipitation.html", "meteo_wind_speed.html",
+})
+_WEATHER_RUNTIME_TAG = b'  <script src="../assets/plotly-2.35.2.min.js"></script>\n'
 PATTERN_MEDIAN = "retaining-wall-median-day.html"
 PATTERN_EXTREMA = "retaining-wall-extrema-hours.html"
 PATTERN_TARGETS = frozenset((PATTERN_MEDIAN, PATTERN_EXTREMA))
@@ -2862,6 +2871,7 @@ def _validate_live_legacy_layout(payload: bytes) -> None:
 
 
 def legacy_data_only_skeleton(payload: bytes) -> bytes:
+    payload = _without_weather_display_clock(payload)
     start, end = _plotly_data_span(payload)
     replacements: list[tuple[int, int, bytes]] = [(start, end, b"__DATA__")]
     mobile = _optional_json_assignment_span(payload, "mobileData")
@@ -2875,7 +2885,25 @@ def legacy_data_only_skeleton(payload: bytes) -> bytes:
     return _replace_ranges(payload, replacements)
 
 
+def _without_weather_display_clock(payload: bytes) -> bytes:
+    """Remove only the exact reviewed display adapter, never arbitrary scripts."""
+    if payload.count(WEATHER_CLOCK_SCRIPT) > 1:
+        raise RefreshError("REFRESH_WEATHER_CLOCK_DUPLICATED")
+    return payload.replace(WEATHER_CLOCK_SCRIPT, b"")
+
+
+def with_weather_display_clock(payload: bytes) -> bytes:
+    """Leave source payloads intact; derive Paris display in the browser only."""
+    plain = _without_weather_display_clock(payload)
+    if plain.count(_WEATHER_RUNTIME_TAG) != 1:
+        raise RefreshError("REFRESH_WEATHER_CLOCK_RUNTIME_INVALID")
+    return plain.replace(_WEATHER_RUNTIME_TAG, _WEATHER_RUNTIME_TAG + WEATHER_CLOCK_SCRIPT)
+
+
 def refresh_legacy(active: bytes, candidate: bytes) -> bytes:
+    paris_display = WEATHER_CLOCK_SCRIPT in active
+    active = _without_weather_display_clock(active)
+    candidate = _without_weather_display_clock(candidate)
     a_start, a_end = _plotly_data_span(active)
     c_start, c_end = _plotly_data_span(candidate)
     _validate_live_legacy_layout(candidate)
@@ -2907,7 +2935,8 @@ def refresh_legacy(active: bytes, candidate: bytes) -> bytes:
         ):
             raise RefreshError("REFRESH_LEGACY_MOBILE_DATA_DIVERGED")
         replacements.append((*active_span, candidate_value))
-    return _replace_ranges(active, replacements)
+    refreshed = _replace_ranges(active, replacements)
+    return with_weather_display_clock(refreshed) if paris_display else refreshed
 
 
 def _strip_candidate_paragraph(payload: bytes) -> bytes:
