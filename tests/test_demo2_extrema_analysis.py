@@ -61,6 +61,9 @@ if (input.validate) {
   const fromSplit = api.metadataFromSource('const PATTERN_METADATA={"text":"}; quoted \\"x\\"", "counts":{}};</script>');
   output.splitMetadata = fromSplit.counts;
   output.markup=api.MARKUP;
+  output.css=api.STYLES;
+  output.defaultBandwidth=api.DEFAULT_BANDWIDTH;
+  output.dimensions = [[768,1366],[1080,1920],[1440,2560],[844,390],[667,375],[400,375],[900,768]].map(([height,width])=>api.chartHeight(height,width));
   let originalCalls=0;
   const legacy={id:'extrema-hours'};
   const fake={document:{getElementById(){return legacy;}},Plotly:{
@@ -209,7 +212,7 @@ class ExtremaAnalysisTests(unittest.TestCase):
         markup = result["markup"]
         self.assertIn('value="concentration"', markup)
         self.assertIn('value="none"', markup)
-        self.assertIn('value="45" selected', markup)
+        self.assertIn('value="30" selected', markup)
         for forbidden in ["95 %", "historical", "aperçu", "à valider", "bootstrap", "297", "594"]:
             self.assertNotIn(forbidden, markup)
 
@@ -263,7 +266,7 @@ class Node {
   addEventListener(name,handler){(this.events[name]??=[]).push(handler);}
   set innerHTML(text){this.children=[];for(const match of text.matchAll(/id="([^"]+)"/g)){
     const node=new Node('div',this.document);node.id=match[1];
-    node.value=node.id==='d2e-view'?'concentration':node.id==='d2e-bandwidth'?'45':'';
+    node.value=node.id==='d2e-view'?'concentration':node.id==='d2e-bandwidth'?String(api.DEFAULT_BANDWIDTH):'';
     node.checked=false;node.hidden=node.id==='d2e-error';this.appendChild(node);
   }}
 }
@@ -284,11 +287,11 @@ function environment(failure){
   if(failure==='mismatched-dates')meta.textContent='const PATTERN_METADATA={"bootstrap":{"blocks":[]}};';
   if(failure==='malformed-payload')payload.textContent='{bad json';
   if(failure==='missing-payload')document.nodes.delete('pattern-payload');
-  const calls=[],errors=[],window={document,console:{error(error){errors.push(error.message);}},
-    addEventListener(){},setTimeout,clearTimeout,Plotly:{
-      newPlot:async(node,traces)=>{calls.push({id:node.id,points:traces[0].y.reduce((a,b)=>a+b,0)});return node;},
-      react:async(node)=>node,relayout:async()=>{},Plots:{resize:async()=>{}}}};
-  return {window,document,main,legacy,calls,errors,repair(){
+  const calls=[],errors=[],windowEvents={},window={document,innerHeight:1080,innerWidth:1920,console:{error(error){errors.push(error.message);}},
+    addEventListener(name,handler){windowEvents[name]=handler;},setTimeout,clearTimeout,Plotly:{
+      newPlot:async(node,traces,layout)=>{calls.push({id:node.id,points:traces[0].y.reduce((a,b)=>a+b,0),height:layout.height,styleHeight:node.style.height});return node;},
+      react:async(node,traces,layout)=>{calls.push({id:node.id,points:traces[0].y.reduce((a,b)=>a+b,0),height:layout.height,styleHeight:node.style.height});return node;},relayout:async()=>{},Plots:{resize:async()=>{}}}};
+  return {window,windowEvents,document,main,legacy,calls,errors,repair(){
     document.nodes.set('pattern-payload',payload);payload.textContent=JSON.stringify(data);
     meta.textContent='const PATTERN_METADATA='+JSON.stringify(metadata)+';';document.scripts=[payload,meta];
   }};
@@ -304,7 +307,10 @@ function environment(failure){
     // Both routes must recover: a new invocation and an ordinary UI change.
     if(failure==='missing-metadata'||failure==='malformed-payload')await env.window.Plotly.newPlot('extrema-hours',[],{});
     else await env.document.getElementById('d2e-bandwidth').events.change[0]();
-    results.push({failure,before,after:{hidden:alert.hidden,text:alert.textContent,calls:env.calls},
+    const after={hidden:alert.hidden,text:alert.textContent,calls:env.calls.slice()};
+    env.window.innerWidth=375;env.window.innerHeight=667;env.windowEvents.resize();
+    await new Promise(resolve=>setTimeout(resolve,160));
+    results.push({failure,before,after,resized:env.calls.slice(2),
       sameRoot:root===env.document.getElementById('demo2-extrema-analysis'),
       roots:env.main.children.filter(node=>node.id==='demo2-extrema-analysis').length,
       styles:env.document.head.children.length,
@@ -325,9 +331,23 @@ function environment(failure){
                 self.assertEqual(value["after"]["text"], "")
                 self.assertEqual(len(value["after"]["calls"]), 2)
                 self.assertEqual([call["points"] for call in value["after"]["calls"]], [3, 3])
+                self.assertEqual([call["height"] for call in value["after"]["calls"]], [713, 713])
+                self.assertEqual([call["styleHeight"] for call in value["after"]["calls"]], ["713px", "713px"])
+                self.assertEqual([call["height"] for call in value["resized"]], [414, 414])
+                self.assertEqual([call["styleHeight"] for call in value["resized"]], ["414px", "414px"])
                 self.assertTrue(value["sameRoot"])
                 self.assertEqual((value["roots"], value["styles"], value["handlers"]), (1, 1, 1))
                 self.assertEqual(value["errors"], 1)
+
+    def test_initial_lissage_and_chart_height_follow_the_screen(self):
+        result = node_result({"validate": True})
+        self.assertEqual(result["defaultBandwidth"], 30)
+        self.assertIn('<option value="30" selected>30 minutes</option>', result["markup"])
+        self.assertIn('<option value="45">45 minutes</option>', result["markup"])
+        self.assertNotIn('<option value="45" selected>', result["markup"])
+        self.assertEqual(result["dimensions"], [507, 713, 760, 520, 414, 360, 558])
+        self.assertIn("height:clamp(480px,66vh,760px)", result["css"])
+        self.assertIn("height:clamp(360px,62vh,520px)", result["css"])
 
 
 if __name__ == "__main__":

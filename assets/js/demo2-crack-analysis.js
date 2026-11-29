@@ -163,6 +163,43 @@
   const number = (value, digits = 3) => value.toLocaleString("fr-FR", {minimumFractionDigits: digits, maximumFractionDigits: digits});
   const frenchDate = value => value.slice(0, 10).split("-").reverse().join("/");
   function escape(text) { return String(text).replace(/[&<>"']/g, ch => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[ch])); }
+  const durationLabel = days => `${number(days, Number.isInteger(days) ? 0 : 1)} jours`;
+  const signedMM = value => `${Math.abs(value) < 0.0005 ? "" : value > 0 ? "+" : "−"}${number(Math.abs(value))} mm`;
+  const middleDate = (first, last) => new Date((civilDay(first) + civilDay(last)) * 43200000).toISOString().slice(0, 19);
+  function plateauReadings(variant) {
+    return variant.segments.map((segment, index) => {
+      const previous = variant.segments[index - 1], jump = previous ? segment.y[0] - previous.y[1] : null;
+      const dates = `${frenchDate(segment.x[0])}–${frenchDate(segment.x[1])}`;
+      return {id: `P${index + 1}`, dates, duration_days: segment.duration_days, jump_mm: jump,
+        duration_text: durationLabel(segment.duration_days), jump_text: jump === null ? "Premier palier" : signedMM(jump),
+        hover: `Palier P${index + 1} · ${segment.observations} mesures<br>${dates}<br>Durée observée : ${durationLabel(segment.duration_days)}<br>Entre la première et la dernière mesure du palier.<br>Niveau médian : ${number(segment.y[0])} mm` +
+          (previous ? `<br>Saut depuis P${index} : ${signedMM(jump)}<br>Niveau suivant − niveau précédent.<br>Séparation entre le ${frenchDate(previous.x[1])} et le ${frenchDate(segment.x[0])} ; date physique inconnue.` : "")};
+    });
+  }
+  function plateauAnnotations(variant, start, last, mobile) {
+    const readings = plateauReadings(variant), annotations = [];
+    const common = {xref: "x", yref: "y", bgcolor: "rgba(255,255,255,.94)", borderpad: 2,
+      font: {size: mobile ? 10 : 11, color: "#006c63"}, captureevents: true};
+    variant.segments.forEach((segment, index) => {
+      if (start && segment.x[1] < start) return;
+      const reading = readings[index], visibleStart = start && segment.x[0] < start ? start : segment.x[0];
+      annotations.push({...common, name: `duration-${reading.id}`, x: middleDate(visibleStart, segment.x[1]), y: segment.y[0],
+        text: `${number(segment.duration_days, Number.isInteger(segment.duration_days) ? 0 : 1)} j`,
+        hovertext: reading.hover, showarrow: false, yshift: 15, yanchor: "bottom"});
+      const previous = variant.segments[index - 1];
+      if (!previous) return;
+      const boundary = middleDate(previous.x[1], segment.x[0]);
+      if ((start && boundary < start) || boundary > last) return;
+      annotations.push({...common, name: `jump-P${index}-${reading.id}`, x: boundary, y: (previous.y[1] + segment.y[0]) / 2,
+        text: reading.jump_text, hovertext: reading.hover, showarrow: true, arrowhead: 2, arrowsize: .7, arrowwidth: 1,
+        arrowcolor: "#65798d", ax: 0, ay: 28, font: {size: mobile ? 9 : 11, color: "#6b4a19"}, yanchor: "top"});
+    });
+    return annotations;
+  }
+  function plateauTableHTML(variant) {
+    return `<p>La durée va de la première à la dernière mesure de chaque palier ; ce n’est pas la durée physique certaine d’un état du mur. Le saut est la différence entre deux niveaux calculés : + indique une hausse, − un repli.</p><table><thead><tr><th scope="col">Palier et période observée</th><th scope="col">Durée</th><th scope="col">Saut depuis le précédent</th></tr></thead><tbody>${plateauReadings(variant).map((reading, index) =>
+      `<tr><th scope="row">${reading.id} · ${number(variant.segments[index].y[0])} mm<span class="palier-dates">${reading.dates}</span></th><td>${reading.duration_text}</td><td>${reading.jump_text}</td></tr>`).join("")}</tbody></table>`;
+  }
   function periodStart(last, period) {
     if (period === "all") return null;
     if (period === "year") return last.slice(0, 4) + "-01-01";
@@ -177,8 +214,9 @@
     const model = analysis.models[modelId], variant = model && model.variants[complexity];
     if (!variant) throw new Error("Comparaison inconnue.");
     const mobile = (options.width || 1000) < 600, x = [], y = [], customdata = [];
-    for (const segment of variant.segments) {
-      const label = `${segment.observations} mesures · ${frenchDate(segment.x[0])}–${frenchDate(segment.x[1])}`;
+    const readings = modelId === "robust_plateaus" ? plateauReadings(variant) : null;
+    for (const [index, segment] of variant.segments.entries()) {
+      const label = readings ? readings[index].hover : `${segment.observations} mesures · ${frenchDate(segment.x[0])}–${frenchDate(segment.x[1])}<br>Durée observée : ${durationLabel(segment.duration_days)}`;
       x.push(...segment.x, null); y.push(...segment.y, null); customdata.push(label, label, null);
     }
     const data = [{x, y, customdata, type: "scatter", mode: "lines", connectgaps: false,
@@ -197,6 +235,7 @@
       xaxis: {type: "date", tickformat: "%m/%Y", nticks: mobile ? 5 : 9, gridcolor: "#fff", title: {text: "Date de mesure", standoff: 14}},
       yaxis: {title: {text: "Ouverture (mm)", standoff: mobile ? 8 : 14}, gridcolor: "#fff", zerolinecolor: "#bacbdd", automargin: true, tickformat: ".2f"},
       uirevision: `${VERSION}:${modelId}:${complexity}:${options.period || "all"}:${analysis.source.sample_count}:${last}`};
+    layout.annotations = readings ? plateauAnnotations(variant, start, last, mobile) : [];
     if (start) {
       layout.xaxis.range = [start, last];
       const selected = analysis.measurements.y.filter((_, index) => analysis.measurements.x[index] >= start);
@@ -223,6 +262,7 @@
 .d2-crack-panel *{box-sizing:border-box}.d2-crack-panel h1,.d2-crack-panel h2,.d2-crack-panel h3{color:#213b64;margin:0;font-weight:650;line-height:1.3}.d2-crack-panel h1{font-size:clamp(21px,2.1vw,28px);letter-spacing:-.45px}.d2-crack-panel h2{font-size:16px;margin-bottom:8px}.d2-crack-panel p{max-width:none;margin:12px 0;line-height:1.65}.d2-crack-panel .eyebrow{color:#3671a5;text-transform:uppercase;letter-spacing:.105em;font-size:11px;font-weight:750;margin:0 0 7px}.d2-crack-panel .toolbar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin:18px 0}.d2-crack-panel .toolbar label{display:flex;flex-direction:column;gap:6px;flex:1;min-width:190px;font-size:12px;font-weight:650;color:#213b64}.d2-crack-panel select{font:500 13px/1.4 inherit;border:1px solid #a9c1d4;background:#fff;color:#213b64;border-radius:7px;padding:10px 30px 10px 11px;min-height:43px;width:100%;max-width:100%}.d2-crack-panel select:focus-visible,.d2-crack-panel summary:focus-visible{outline:3px solid #84badf;outline-offset:3px}.d2-crack-panel .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}.d2-crack-panel .stat{border:1px solid #e0e9f1;background:#f5f9fc;padding:12px 14px;border-radius:8px;min-width:0}.d2-crack-panel .stat strong{display:block;color:#213b64;font-size:20px;line-height:1.25;font-weight:650}.d2-crack-panel .stat span{display:block;font-size:12px;margin-top:5px;line-height:1.45}.d2-crack-panel .plot-card{border:1px solid #d7e3ed;border-radius:9px;min-width:0;background:#fff;overflow:hidden}.d2-crack-panel .plot{width:100%;min-width:0;height:500px}.d2-crack-panel .plot-key{display:flex;gap:8px 20px;flex-wrap:wrap;padding:13px 16px 0;font-size:12px;color:#213b64}.d2-crack-panel .plot-key span{display:flex;align-items:center;gap:6px}.d2-crack-panel .plot-key i{display:inline-block;width:22px;border-top:2px solid}.d2-crack-panel .caption{font-size:13px;color:#647890}.d2-crack-panel .reading{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;padding:15px 0 6px}.d2-crack-panel .reading p{font-size:14px;margin:0}.d2-crack-panel details{margin-top:18px;border-top:1px solid #d7e3ed;padding-top:14px}.d2-crack-panel summary{cursor:pointer;color:#213b64;font-size:13px;font-weight:600;line-height:1.5;padding:4px 0}.d2-crack-panel .detail-content{font-size:13px;overflow-wrap:anywhere}.d2-crack-panel table{border-collapse:collapse;width:100%;margin:12px 0;font-size:12px}.d2-crack-panel th,.d2-crack-panel td{text-align:left;padding:9px;border-bottom:1px solid #d7e3ed;vertical-align:top}.d2-crack-panel th{background:#f4f8fb}.d2-crack-panel [role=alert]{background:#fff0f0;color:#8c2c2c;padding:16px;border:1px solid #e7b5b5}.d2-crack-panel [hidden]{display:none!important}
 @media(min-width:1450px){.d2-crack-panel .plot{height:550px}}
 .d2-crack-panel select{font-family:inherit;font-size:13px;font-weight:500;line-height:1.4}
+.d2-crack-panel .palier-details{margin:14px 0;padding:0;border:0}.d2-crack-panel .palier-details p{font-size:12px;margin:8px 0}.d2-crack-panel .palier-details table{table-layout:fixed;font-variant-numeric:tabular-nums}.d2-crack-panel .palier-details th:first-child{width:43%}.d2-crack-panel .palier-details th,.d2-crack-panel .palier-details td{overflow-wrap:anywhere}.d2-crack-panel .palier-dates{display:block;font-size:11px;font-weight:400;color:#647890;margin-top:3px}
 @media(max-width:850px){.d2-crack-panel .plot{height:430px}.d2-crack-panel .reading{gap:18px}}
 @media(max-width:540px){.d2-crack-panel{font-size:13px}.d2-crack-panel .toolbar label{min-width:100%}.d2-crack-panel .stats{gap:5px}.d2-crack-panel .stat{padding:8px}.d2-crack-panel .stat strong{font-size:16px}.d2-crack-panel .stat span{font-size:10px}.d2-crack-panel .plot{height:390px}.d2-crack-panel .reading{grid-template-columns:1fr;gap:18px}.d2-crack-panel .reading p{font-size:13px}.d2-crack-panel table{font-size:11px}.d2-crack-panel th,.d2-crack-panel td{padding:6px}}
 `;
@@ -232,6 +272,7 @@
 <div class="toolbar"><label>Représentation<select data-control="model"><option value="robust_plateaus">Paliers automatiques robustes</option><option value="segment_trends">Tendances linéaires par segments</option></select></label><label>Nombre de découpages<select data-control="complexity"><option value="low">Moins de segments</option><option value="medium" selected>Intermédiaire</option><option value="high">Plus de segments</option></select></label><label>Période affichée<select data-control="period"><option value="all">Tout l’historique</option><option value="recent">Les 18 derniers mois</option><option value="year">Année de la dernière mesure</option></select></label></div>
 <div class="stats" data-part="stats" aria-live="polite"></div><div class="plot-card"><div class="plot-key"><span><i style="border-color:#213b64"></i>Mesures</span><span><i style="border-color:#00867a"></i><span data-part="legend">Paliers calculés</span></span></div><div class="plot" data-part="plot" role="img" aria-label="Mesures de la fissure et ajustement descriptif calculé sur toutes les observations"></div></div>
 <p class="caption">Chaque segment contient au moins six mesures sur trente-cinq jours. Les séparations se situent entre deux acquisitions ; aucun trait ne prédit la suite.</p>
+<details class="palier-details" data-part="palierdetails" open><summary>Durées observées et sauts entre paliers</summary><div data-part="paliers"></div></details>
 <div class="reading"><article><h2>Ce que la comparaison permet</h2><p>Examiner si les mesures sont décrites par un niveau stable, une hausse ou un repli. Les points ponctuellement élevés restent dans tous les calculs.</p></article><article><h2>Ce qu’elle ne démontre pas</h2><p>Un découpage rétrospectif n’établit ni la cause des mouvements ni la qualité d’une prévision. Aucun réglage n’est déclaré meilleur sans validation sur des observations ultérieures.</p></article></div>
 <details><summary>Méthodes, paramètres et données</summary><div class="detail-content" data-part="method"></div></details><p role="alert" data-part="error" hidden></p>
 `;
@@ -274,6 +315,7 @@
       state.plot.hidden = true;
       state.panel.querySelector('[data-part="stats"]').hidden = true;
       state.panel.querySelector('[data-part="method"]').hidden = true;
+      state.panel.querySelector('[data-part="palierdetails"]').hidden = true;
       delete state.panel.dataset.sampleCount;
       delete state.panel.dataset.lastObservation;
       if (window.console) window.console.error("Crack figure calculation failed", error);
@@ -289,6 +331,8 @@
       panel.querySelector('[data-part="error"]').hidden = true;
       panel.querySelector('[data-part="stats"]').hidden = false;
       panel.querySelector('[data-part="method"]').hidden = false;
+      panel.querySelector('[data-part="palierdetails"]').hidden = modelId !== "robust_plateaus";
+      panel.querySelector('[data-part="paliers"]').innerHTML = modelId === "robust_plateaus" ? plateauTableHTML(variant) : "";
       panel.querySelector('[data-part="legend"]').textContent = modelId === "robust_plateaus" ? "Paliers calculés" : "Tendances calculées";
       const stat = (value, label) => `<div class="stat"><strong>${value}</strong><span>${label}</span></div>`;
       panel.querySelector('[data-part="stats"]').innerHTML = stat(analysis.source.sample_count, "mesures, aucune supprimée") +
@@ -325,5 +369,5 @@
   }
   return {VERSION, TARGET, MIN_OBSERVATIONS, MIN_DURATION_DAYS, VARIANTS, civilDay,
     median, noiseScale, validate, sourceMeasurements, candidateSegments, partition, analyze,
-    periodStart, figureSpec, STYLE, MARKUP, install};
+    periodStart, plateauReadings, plateauAnnotations, plateauTableHTML, figureSpec, STYLE, MARKUP, install};
 }));
