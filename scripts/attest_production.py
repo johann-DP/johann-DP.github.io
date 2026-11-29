@@ -71,6 +71,8 @@ M12_INTEGRATION_PATHS = (
     M12_ROOT / "pages/pruning.html",
 )
 INTEGRATION_PATHS = (
+    PurePosixPath("assets/js/demo2-crack-analysis.js"),
+    PurePosixPath("assets/js/demo2-extrema-analysis.js"),
     PurePosixPath("demonstrations/fissures.html"),
     PurePosixPath("assets/js/demo-fissures.js"),
     PurePosixPath("assets/js/demo2-weather-clock.js"),

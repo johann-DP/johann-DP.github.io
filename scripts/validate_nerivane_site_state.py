@@ -151,6 +151,9 @@ ACTIVE_SEO_MARKERS = (
 # Other demonstration bytes and protected baseline fields are unchanged.
 # 2026-11-11: approved garden navigation link and header wrapping only.
 # Demonstration content, rotating skeletons and protection rules are unchanged.
+# 2026-11-29: owner-approved crack/extrema renderers, all 21 current thumbnails
+# and matching Demo 2 public descriptions. Only their reviewed snapshot and two
+# HTML skeleton hashes change; frozen releases and all protection rules remain.
 DEFAULT_BASELINE: dict[str, Any] = {
     "contract_id": "DATAPREDICT-NERIVANE-SITE-STATES-V1",
     "source_commit": "a0cfc1dda472e1d7b592a5f23a5bfc06b3515f7c",
@@ -162,11 +165,11 @@ DEFAULT_BASELINE: dict[str, Any] = {
     },
     "maintenance_catalogue_fragment_sha256": "24f984b4ce8bfe678b0dc175331337623fd9c9fae2cde36a900dcd78d69d90f1",
     "catalogue_outside_sha256": "8d834bb4acc87c82e835895f0f2b6a69a392f05fd6d324996ff9ecab8f24f8ca",
-    "protected_snapshot_sha256": "2f88cc8bacf7125b13c26057766d7cae58dc51e521285920909889d1e8b47805",
+    "protected_snapshot_sha256": "4461363067c0f054249eacc00b100db51d4e55ff202304750811abd9644560e5",
     "demo2_rotating_skeletons": {
-        "fissure-recente-meme-format.html": "bf48a902b4cc5b9ba18bf790d1e11d8737aa7b38994ebf892e29043afb208350",
+        "fissure-recente-meme-format.html": "31adafb7971be8404356ed868992d6cd723a7543a2bd3777f4b6704e94dfcbbf",
         "joint-dilatation-rendu-site.html": "8388bce3bad500c641b27768201f6749337c5d79b29811d4bb578642987a2ea2",
-        "retaining-wall-extrema-hours.html": "6cf5fe9536da4147a5ef2b3c233ae8519cf5058d26b1a11d975111156df3b6d0",
+        "retaining-wall-extrema-hours.html": "d4d116c6bfbe839ddf87f23879d79b3f833e6fefed045f6b14ff1e3ce6fa909d",
         "retaining-wall-median-day.html": "c59bac6616d7d9ad97f6aac24d9f7645bb665c6203df0203aabb362b4649044b",
         "retaining-wall-sensor-processed-v2.html": "4757bb395ad44010053340028f2bc39b130775425685f01fe828e303b9851064",
         "retaining-wall-sensor-source-values.html": "def4aa1ef8a7011b85632826032880ac9df3b8eda6f6d7524cffa3543b0c1820",

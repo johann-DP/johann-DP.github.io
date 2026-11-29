@@ -157,11 +157,11 @@ class ProductionAttestationTests(unittest.TestCase):
         with serve(self.remote) as base_url, redirect_stdout(StringIO()):
             observed = production.attest(self.expected, base_url, timeout_seconds=2)
 
-        self.assertEqual(len(observed), 73)
+        self.assertEqual(len(observed), 75)
         self.assertEqual(sum(item.category == "figure" for item in observed), 18)
         self.assertEqual(
             sum(item.category == "demo2_integration" for item in observed),
-            42,
+            44,
         )
         self.assertEqual(
             sum(item.category == "nerivane_integration" for item in observed),
@@ -515,7 +515,7 @@ class ProductionReceiptTests(unittest.TestCase):
         self.assertEqual(completed.returncode, 0, completed.stderr)
         receipt = json.loads(self.receipt.read_text(encoding="utf-8"))
         self.assertEqual(receipt["source_commit"], historical_sha)
-        self.assertEqual(receipt["file_count"], 73)
+        self.assertEqual(receipt["file_count"], 75)
         self.assertEqual(receipt["pages_run_id"], 1234)
 
 

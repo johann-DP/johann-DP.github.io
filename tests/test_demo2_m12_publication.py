@@ -32,7 +32,7 @@ class Demo2M12PublicationTests(unittest.TestCase):
         page = PAGE.read_text(encoding="utf-8")
         expected = {
             1: "1568b8db95c818324db0a4349664b741f93e0a28946d7557c58ea6e536eeab35",
-            2: "585f39bdf0d49864eada3f6ed5d7114b3335be20fd52aea0ce5698f85cd6fca3",
+            2: "57cb63473702f569dbcb4b370a0704dfeba5cd5c01e55f8497fbb894bd7560b1",
         }
         for step, digest in expected.items():
             block = re.search(fr'<section id="etape-{step}".*?</section>', page, re.DOTALL)
