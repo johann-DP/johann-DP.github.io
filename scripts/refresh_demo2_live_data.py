@@ -2192,8 +2192,10 @@ def _validate_median_pattern_payload(
         "step_hours",
         "step_source_naive_time",
     }
-    if set(payload) != keys:
+    if set(payload) not in (keys, keys | {"centered_day_profile"}):
         raise RefreshError("REFRESH_PATTERN_PAYLOAD_SCHEMA_DIVERGED")
+    if "centered_day_profile" in payload:
+        _validate_centered_day_profile(payload["centered_day_profile"], metadata)
     counts = payload["day_count"]
     estimates = payload["estimate"]
     slot_indices = payload["slot_index"]
@@ -2227,6 +2229,80 @@ def _validate_median_pattern_payload(
         or metadata_counts.get("profile_day_slot_cell_count") != sum(counts)
     ):
         raise RefreshError("REFRESH_PATTERN_COUNTS_PAYLOAD_DIVERGED")
+
+
+def _validate_centered_day_profile(value: object, metadata: Mapping[str, object]) -> None:
+    """Closed contract for the owner-approved common daily centered cohort."""
+    error = "REFRESH_CENTERED_DAY_PROFILE_INVALID"
+    if not isinstance(value, dict) or set(value) != {
+        "method_id", "slot_start_hours", "unit", "source_unit", "conversion_factor",
+        "recent_start", "source_dates", "complete_dates", "excluded_origin_boundary_dates",
+        "cohorts", "provenance",
+    }:
+        raise RefreshError(error)
+    if (
+        value["method_id"] != "COMMON_CENTERED_HALF_HOUR_MEDIANS_V1"
+        or value["slot_start_hours"] != [index / 2 for index in range(48)]
+        or value["unit"] != "mm" or value["source_unit"] != "inch"
+        or value["conversion_factor"] != 25.4 or value["recent_start"] != "2026-07-22"
+        or type(value["source_dates"]) is not int or type(value["complete_dates"]) is not int
+        or not 0 <= value["complete_dates"] <= value["source_dates"]
+        or value["source_dates"] != metadata["counts"]["source_naive_day_count_with_finite_retained_records"]
+    ):
+        raise RefreshError(error)
+    excluded = value["excluded_origin_boundary_dates"]
+    if not isinstance(excluded, list) or any(
+        not isinstance(item, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", item)
+        for item in excluded
+    ) or excluded != sorted(set(excluded)):
+        raise RefreshError(error)
+    provenance = value["provenance"]
+    if not isinstance(provenance, dict) or set(provenance) != {
+        "snapshot_sha256", "continuity_contract_sha256", "clock_policy", "unit_authority",
+    } or (
+        not isinstance(provenance["snapshot_sha256"], str)
+        or not re.fullmatch(r"[0-9a-f]{64}", provenance["snapshot_sha256"])
+        or provenance["continuity_contract_sha256"] != "b61835fd7e5fc657e069c75f0bffeb875253953901f820f628c5dfc307afc665"
+        or provenance["clock_policy"] != "H_PARIS_SOURCE_ELAPSED_V1"
+        or provenance["unit_authority"] != "USER_CONFIRMED_2026-09-24"
+    ):
+        raise RefreshError(error)
+    cohorts = value["cohorts"]
+    if not isinstance(cohorts, dict) or set(cohorts) != {"all", "recent"}:
+        raise RefreshError(error)
+    for key, cohort in cohorts.items():
+        if not isinstance(cohort, dict) or set(cohort) != {
+            "days", "start", "end", "mean_mm", "median_mm", "max_gap_mm",
+            "max_gap_slot", "minimum_observations_per_slot",
+        }:
+            raise RefreshError(error)
+        if (
+            type(cohort["days"]) is not int or cohort["days"] < 1
+            or type(cohort["minimum_observations_per_slot"]) is not int
+            or cohort["minimum_observations_per_slot"] < 1
+            or any(not isinstance(cohort[field], str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", cohort[field])
+                   for field in ("start", "end"))
+            or cohort["start"] > cohort["end"]
+            or (key == "recent" and cohort["start"] < value["recent_start"])
+            or type(cohort["max_gap_slot"]) is not int or not 0 <= cohort["max_gap_slot"] < 48
+            or not _number(cohort["max_gap_mm"])
+            or any(not isinstance(cohort[field], list) or len(cohort[field]) != 48
+                   or any(not _number(item) for item in cohort[field])
+                   for field in ("mean_mm", "median_mm"))
+        ):
+            raise RefreshError(error)
+        gaps = [abs(a - b) for a, b in zip(cohort["mean_mm"], cohort["median_mm"], strict=True)]
+        if not math.isclose(cohort["max_gap_mm"], max(gaps), rel_tol=0, abs_tol=2e-12) or not math.isclose(
+            gaps[cohort["max_gap_slot"]], max(gaps), rel_tol=0, abs_tol=2e-12
+        ):
+            raise RefreshError(error)
+    if (
+        cohorts["all"]["days"] != value["complete_dates"] - len(excluded)
+        or cohorts["recent"]["days"] > cohorts["all"]["days"]
+        or cohorts["recent"]["end"] != cohorts["all"]["end"]
+        or cohorts["recent"]["start"] < cohorts["all"]["start"]
+    ):
+        raise RefreshError(error)
 
 
 def _validate_extrema_item(
@@ -2491,6 +2567,15 @@ def refresh_pattern(active: bytes, candidate: bytes) -> bytes:
     if active_cards.group(0) != _render_pattern_cards(active_kind, active_payload):
         raise RefreshError("REFRESH_PATTERN_PUBLIC_CARDS_DIVERGED")
     if active_kind == "median":
+        if "centered_day_profile" in active_payload:
+            if "centered_day_profile" not in candidate_payload:
+                raise RefreshError("REFRESH_CENTERED_DAY_PROFILE_REQUIRED")
+            old_profile, new_profile = (item["centered_day_profile"] for item in
+                                        (active_payload, candidate_payload))
+            if any(new_profile["cohorts"][key]["days"] < old_profile["cohorts"][key]["days"]
+                   or new_profile["cohorts"][key]["end"] < old_profile["cohorts"][key]["end"]
+                   for key in ("all", "recent")):
+                raise RefreshError("REFRESH_CENTERED_DAY_PROFILE_REGRESSION")
         if any(
             new < old
             for old, new in zip(
@@ -2900,6 +2985,91 @@ def with_weather_display_clock(payload: bytes) -> bytes:
     return plain.replace(_WEATHER_RUNTIME_TAG, _WEATHER_RUNTIME_TAG + WEATHER_CLOCK_SCRIPT)
 
 
+# Approved 2026-11-29: curve RGB values only. Alpha, opacity, line styles,
+# layouts and calendar backgrounds remain the source presentation verbatim.
+_WEATHER_CURVE_PALETTES = {
+    "weather-legacy-temperature-review": {
+        "blue": "#213b64", "green": "#00867a",
+    },
+    "weather-legacy-minmax-review": {
+        "blue": "#213b64", "green": "#00867a",
+        "purple": "#805a7f", "orange": "#b06b31",
+    },
+    "weather-legacy-humidity-review": {
+        "blue": "#213b64", "green": "#00867a",
+        "lightblue": "#587b91", "orange": "#b06b31",
+        "darkblue": "#213b64", "lightgreen": "#7b7c35",
+        "red": "#805a7f", "darkgreen": "#00867a",
+    },
+    "weather-legacy-light-uv-review": {
+        "blue": "#213b64", "green": "#00867a", "red": "#b06b31",
+    },
+    "weather-legacy-precipitation-review": {
+        "coral": "#00867a",
+        "rgba(0, 0, 255, 0.5)": "rgba(80, 124, 156, 0.5)",
+        "rgba(0, 0, 139, 0.5)": "rgba(33, 59, 100, 0.5)",
+    },
+    "weather-legacy-wind-speed-review": {
+        "purple": "#213b64", "red": "#00867a",
+    },
+}
+_WEATHER_TRACE_LINE_COLOR = re.compile(
+    br'("line"\s*:\s*\{[^{}]*?"color"\s*:\s*)("(?:\\.|[^"\\])*")'
+)
+
+
+def with_reviewed_weather_curve_colors(payload: bytes) -> bytes:
+    """Apply the six reviewed RGB palettes without reserializing any payload.
+
+    The wind-direction and pairplot figures are deliberately not targets.
+    Restrict replacements to actual trace arrays, never layout templates,
+    legends, annotations or background shapes. The same rule applies if a
+    future producer supplies distinct mobile traces.
+    """
+    matches = [
+        palette for identifier, palette in _WEATHER_CURVE_PALETTES.items()
+        if b'<div id="' + identifier.encode() + b'"' in payload
+    ]
+    if not matches:
+        return payload
+    if len(matches) != 1:
+        raise RefreshError("REFRESH_WEATHER_PALETTE_TARGET_AMBIGUOUS")
+    palette = matches[0]
+    allowed = set(palette) | set(palette.values())
+    spans = [_plotly_data_span(payload)]
+    mobile = _optional_json_assignment_span(payload, "mobileData")
+    if mobile is not None and payload[mobile[0]:mobile[1]] != b"null":
+        spans.append(mobile)
+    replacements = []
+    for start, end in spans:
+        source = payload[start:end]
+        traces = _strict_json(source, "REFRESH_WEATHER_PALETTE_DATA_INVALID")
+        if not isinstance(traces, list):
+            raise RefreshError("REFRESH_WEATHER_PALETTE_DATA_INVALID")
+        expected = 0
+        for trace in traces:
+            line = trace.get("line") if isinstance(trace, dict) else None
+            color = line.get("color") if isinstance(line, dict) else None
+            if color is not None:
+                if not isinstance(color, str) or color not in allowed:
+                    raise RefreshError("REFRESH_WEATHER_PALETTE_COLOR_UNREVIEWED")
+                expected += 1
+
+        def recolor(match: re.Match[bytes]) -> bytes:
+            color = json.loads(match.group(2))
+            replacement = palette.get(color)
+            return (
+                match.group(1) + json.dumps(replacement).encode()
+                if replacement is not None else match.group(0)
+            )
+
+        changed, count = _WEATHER_TRACE_LINE_COLOR.subn(recolor, source)
+        if count != expected:
+            raise RefreshError("REFRESH_WEATHER_PALETTE_LINE_STRUCTURE_CHANGED")
+        replacements.append((start, end, changed))
+    return _replace_ranges(payload, replacements)
+
+
 def refresh_legacy(active: bytes, candidate: bytes) -> bytes:
     paris_display = WEATHER_CLOCK_SCRIPT in active
     active = _without_weather_display_clock(active)
@@ -2935,7 +3105,7 @@ def refresh_legacy(active: bytes, candidate: bytes) -> bytes:
         ):
             raise RefreshError("REFRESH_LEGACY_MOBILE_DATA_DIVERGED")
         replacements.append((*active_span, candidate_value))
-    refreshed = _replace_ranges(active, replacements)
+    refreshed = with_reviewed_weather_curve_colors(_replace_ranges(active, replacements))
     return with_weather_display_clock(refreshed) if paris_display else refreshed
 
 

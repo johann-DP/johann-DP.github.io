@@ -15,8 +15,8 @@
     {
       "path": "joint-dilatation-rendu-site.html",
       "role": "responsive_html_master",
-      "sha256": "1ae1569ef0e005bc68e7d3cde885fcfc0c2fcc72ec4b0c84f30a26eff7495fbd",
-      "size_bytes": 53664
+      "sha256": "74b86a4698f410f2c60f4deda69b47cef44b1aa292c4b11123b7443d25fa0afe",
+      "size_bytes": 54447
     },
     {
       "path": "retaining-wall-sensor-source-values.html",
@@ -33,8 +33,8 @@
     {
       "path": "retaining-wall-median-day.html",
       "role": "responsive_html_master",
-      "sha256": "44eae8ff53d00ab7dbfa4d2cefc40b8413890227b3b8c40302a2a8aecc145bc0",
-      "size_bytes": 34864
+      "sha256": "49ad7bd59a4045ebb76664c411398d0317e93e17cb9341da0abe98f20e74c08d",
+      "size_bytes": 49745
     },
     {
       "path": "building-geometry.html",

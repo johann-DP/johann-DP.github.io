@@ -63,6 +63,20 @@
       let lastMode = "";
       let resizeTimer = null;
 
+      function arrangeAnnotations(layout, mode) {
+        const period = layout.annotations.find(annotation => annotation.text.startsWith("P = "));
+        if (period) period.yshift = 8;
+        // Pixel spacing keeps the notes together when the desktop plot grows.
+        // Their text and the plotted data remain those of the current refit.
+        const offsets = mode === "desktop" ? [65, 98, 145]
+          : mode === "tablet" ? [55, 88, 134] : [54, 94, 168];
+        layout.annotations.filter(annotation => annotation.xref === "paper" && annotation.yref === "paper")
+          .forEach((annotation, index) => {
+            annotation.y = layout.yaxis.domain[0];
+            annotation.yshift = -offsets[index];
+          });
+      }
+
       function render() {
         if (!window.Plotly) {
           window.setTimeout(render, 40);
@@ -71,6 +85,7 @@
         const width = Math.max(280, Math.round(plot.getBoundingClientRect().width));
         const mode = width >= 900 ? "desktop" : width >= 560 ? "tablet" : "mobile";
         const layout = structuredClone(payload.layouts[mode]);
+        arrangeAnnotations(layout, mode);
         layout.autosize = true;
         layout.width = width;
         layout.height = mode === "desktop"

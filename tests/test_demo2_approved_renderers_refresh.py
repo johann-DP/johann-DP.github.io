@@ -94,6 +94,19 @@ def next_pattern_day(active: dict[str, bytes]) -> dict[str, bytes]:
             metadata["bootstrap"][key] += 1
         if name == refresh.PATTERN_MEDIAN:
             payload["day_count"] = [count + 1 for count in payload["day_count"]]
+            profile = payload["centered_day_profile"]
+            profile["source_dates"] += 1
+            profile["complete_dates"] += 1
+            profile["provenance"]["snapshot_sha256"] = "a" * 64
+            for cohort in profile["cohorts"].values():
+                cohort["days"] += 1
+                cohort["end"] = next_date.date().isoformat()
+                cohort["mean_mm"][0] += .01
+                gaps = [abs(mean - median) for mean, median in zip(
+                    cohort["mean_mm"], cohort["median_mm"], strict=True
+                )]
+                cohort["max_gap_mm"] = max(gaps)
+                cohort["max_gap_slot"] = gaps.index(max(gaps))
         else:
             for kind in ("minimum", "maximum"):
                 item = payload[kind]
@@ -192,6 +205,17 @@ class ApprovedRendererRefreshTests(unittest.TestCase):
         updated = refresh.refresh_pattern_pair(active, candidate)
         self.assertEqual(refresh.refresh_pattern_pair(updated, candidate), updated)
         self.assert_hook(updated[refresh.PATTERN_EXTREMA], "extrema")
+        previous_profile, next_profile = (
+            refresh._pattern_document(pair[refresh.PATTERN_MEDIAN])[1]["centered_day_profile"]
+            for pair in (active, updated)
+        )
+        for key in ("all", "recent"):
+            self.assertEqual(next_profile["cohorts"][key]["days"],
+                             previous_profile["cohorts"][key]["days"] + 1)
+            self.assertNotEqual(next_profile["cohorts"][key]["mean_mm"],
+                                previous_profile["cohorts"][key]["mean_mm"])
+        self.assertEqual(refresh.pattern_data_only_skeleton(updated[refresh.PATTERN_MEDIAN]),
+                         refresh.pattern_data_only_skeleton(active[refresh.PATTERN_MEDIAN]))
         documents = [refresh._pattern_document(pair[refresh.PATTERN_EXTREMA])
                      for pair in (active, updated)]
         before, after = (document[1] for document in documents)
