@@ -21,62 +21,62 @@
     {
       "path": "legacy/meteo_humidity.html",
       "role": "responsive_html_master",
-      "sha256": "0e859355d93ae1e074c7106448e4474444984b19bd2a71e45fe5da570e91bf4a",
-      "size_bytes": 18160523
+      "sha256": "8e48367f761537a4d2a597fae276f1b00a83114025cd3dd0b844b89bdb0107ae",
+      "size_bytes": 18277857
     },
     {
       "path": "legacy/meteo_light_uv.html",
       "role": "responsive_html_master",
-      "sha256": "3c053da240b5e35e7b81b28f3af5eb5f1eb4748333f20d5ebc6e8819ec959359",
-      "size_bytes": 6254067
+      "sha256": "cfd98541727bc90961d68a096900b04bc3ea392cfa6c06f9a090a09e35699343",
+      "size_bytes": 6293966
     },
     {
       "path": "legacy/meteo_pairplots.html",
       "role": "responsive_html_master",
-      "sha256": "c5524775d6ea119b008154b03813365452e8514ed56cc7a5ae402e4ca4dd8ca8",
-      "size_bytes": 11006468
+      "sha256": "06f0a4bc7242781f7246b635cc1c75b46879dc88f3865ab3952842d8ffaa71e1",
+      "size_bytes": 11076703
     },
     {
       "path": "legacy/meteo_precipitation.html",
       "role": "responsive_html_master",
-      "sha256": "728a2c38ec037350f50ba22cc18b4f7cab83ac31bcece02cc83bed778c34260e",
-      "size_bytes": 1754079
+      "sha256": "cc3af62bb6a0aa5e6aa8a5495dc410acebb9f21961327eb8390263abcbd0b468",
+      "size_bytes": 1765274
     },
     {
       "path": "legacy/meteo_temp_minmax.html",
       "role": "responsive_html_master",
-      "sha256": "b0bc59b626679e815dd0ae11de288c1a68b5508695f014374e4663582b6254bb",
-      "size_bytes": 8105683
+      "sha256": "1c14e6a89c2fb13e8535921cac25dc32fedaf3b0f3997361133f2b04ef80fbb0",
+      "size_bytes": 8158083
     },
     {
       "path": "legacy/meteo_temperature.html",
       "role": "responsive_html_master",
-      "sha256": "744cc62dff05f4d953cb61aa8e50dadf6a1b3b291226d917911b00826fcb6c9c",
-      "size_bytes": 4069501
+      "sha256": "e1caa441175d25899a74ac67272fbc5f2ece64fcb3a428f16b7c62d382768233",
+      "size_bytes": 4095810
     },
     {
       "path": "legacy/meteo_wind_dir.html",
       "role": "responsive_html_master",
-      "sha256": "fbef62839e9e3ed470ce3cc4b1f98f5951132e1940b21b261ed49d42ed232e94",
-      "size_bytes": 1681281
+      "sha256": "c87bec91cb46a74a2587829f7f595137170830300d46886d37a5a780d61be191",
+      "size_bytes": 1692997
     },
     {
       "path": "legacy/meteo_wind_speed.html",
       "role": "responsive_html_master",
-      "sha256": "db90ab3e82a0668227a3b69e571173f7b9b3765ff3de0ff4296b4f1671ef920c",
-      "size_bytes": 2118316
+      "sha256": "4ccc2f9d0f78c2ed62df72d66c976317a53f83640d1c234fb2a85162d7b87bf9",
+      "size_bytes": 2131988
     },
     {
       "path": "complements/meteo_explorateur_toutes_mesures.html",
       "role": "responsive_html_master",
-      "sha256": "b668e05b56a6c3d9dcc2e53fea43bc7f5fc41b1ecbd39587f64870071d974960",
-      "size_bytes": 6028157
+      "sha256": "adde55e16002fc124d0ba4af81d6d95d8f3ca6b49eef092933d20883f2405228",
+      "size_bytes": 6066298
     },
     {
       "path": "complements/meteo_qualite_acquisition.html",
       "role": "responsive_html_master",
-      "sha256": "16506bf11c8d60ac13ac6d6741ce465295e95a884f7aefe9f20784c3e4734ee0",
-      "size_bytes": 16223
+      "sha256": "509d730bbbce34ae0354168fa98c5aa2124a2baf01801f5bc1da489272a3aec4",
+      "size_bytes": 16221
     }
   ],
   "manifest_version": 1,
