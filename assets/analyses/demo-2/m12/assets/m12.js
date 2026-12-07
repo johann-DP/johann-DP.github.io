@@ -1120,7 +1120,7 @@
     const traces = [];
     if (complete.length) {
       traces.push({ type: "scatter", mode: "lines", x: complete.map((row) => row.x), y: complete.map((row) => row.upper), line: { width: 0 }, hoverinfo: "skip", showlegend: false });
-      traces.push({ type: "scatter", mode: "lines", x: complete.map((row) => row.x), y: complete.map((row) => row.lower), line: { width: 0 }, fill: "tonexty", fillcolor: "rgba(8,127,134,.14)", name: "Plage 95 % (20 essais)", hoverinfo: "skip" });
+      traces.push({ type: "scatter", mode: "lines", x: complete.map((row) => row.x), y: complete.map((row) => row.lower), line: { width: 0 }, fill: "tonexty", fillcolor: "rgba(8,127,134,.14)", name: `Plage 95 % (${complete.length} essais)`, hoverinfo: "skip" });
     }
     traces.push({
       type: "scatter", mode: "markers", name: "Mesure observée", x: panel.rows.map((row) => row.x), y: panel.rows.map((row) => row.observed),

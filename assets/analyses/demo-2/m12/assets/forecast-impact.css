@@ -1,0 +1,8 @@
+.forecast-impact-scroll { width: 100%; max-width: 100%; overflow: auto; margin-block: 14px; }
+.forecast-impact-scroll .data-table { width: 100%; min-width: 470px; font-variant-numeric: tabular-nums; }
+.forecast-impact-scroll caption { text-align: left; color: var(--m12-muted); padding-bottom: 6px; }
+.forecast-impact-scroll tbody th { text-align: left; background: var(--m12-paper); }
+@media (max-width: 560px) {
+  .forecast-impact-scroll { border: 1px solid var(--m12-line); border-radius: 6px; }
+  .forecast-impact-scroll caption { padding: 5px 8px; }
+}

@@ -157,11 +157,11 @@ class ProductionAttestationTests(unittest.TestCase):
         with serve(self.remote) as base_url, redirect_stdout(StringIO()):
             observed = production.attest(self.expected, base_url, timeout_seconds=2)
 
-        self.assertEqual(len(observed), 75)
+        self.assertEqual(len(observed), 91)
         self.assertEqual(sum(item.category == "figure" for item in observed), 18)
         self.assertEqual(
             sum(item.category == "demo2_integration" for item in observed),
-            44,
+            60,
         )
         self.assertEqual(
             sum(item.category == "nerivane_integration" for item in observed),
@@ -225,19 +225,34 @@ class ProductionAttestationTests(unittest.TestCase):
     def test_m12_inventory_is_closed_and_explicit(self) -> None:
         expected_subtree = (
             "assets/demo-fissures.css",
+            "assets/factors-impact.css",
+            "assets/factors-impact.js",
+            "assets/forecast-impact.css",
+            "assets/forecast-impact.js",
             "assets/logo-datapredict.png",
             "assets/m12-live.js",
             "assets/m12.css",
             "assets/m12.js",
             "assets/plotly.min.js",
             "assets/plotly.min.js.LICENSE.txt",
+            "assets/pruning-follow-data.js",
+            "assets/pruning-follow.css",
+            "assets/pruning-follow.js",
             "assets/site.css",
+            "assets/wall-chronology.css",
+            "assets/wall-chronology.js",
+            "assets/wall-crack.css",
+            "assets/wall-crack.js",
+            "assets/wall-series.js",
+            "data/factors-readable.json",
+            "data/factors-wall.json",
             "data/factors.json",
             "data/forecast.json",
             "data/pruning.json",
             "pages/factors.html",
             "pages/forecast.html",
             "pages/pruning.html",
+            "pages/wall-crack.html",
         )
         self.assertEqual(
             tuple(
@@ -262,6 +277,7 @@ class ProductionAttestationTests(unittest.TestCase):
                 "tested-factors.webp",
                 "recent-crack-forecasts.webp",
                 "pruning-follow-up.webp",
+                "wall-crack.webp",
             ),
         )
         self.assertTrue(
@@ -515,7 +531,7 @@ class ProductionReceiptTests(unittest.TestCase):
         self.assertEqual(completed.returncode, 0, completed.stderr)
         receipt = json.loads(self.receipt.read_text(encoding="utf-8"))
         self.assertEqual(receipt["source_commit"], historical_sha)
-        self.assertEqual(receipt["file_count"], 75)
+        self.assertEqual(receipt["file_count"], 91)
         self.assertEqual(receipt["pages_run_id"], 1234)
 
 

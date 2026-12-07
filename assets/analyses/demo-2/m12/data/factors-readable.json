@@ -1,0 +1,401 @@
+{
+  "analysis_cutoff": "2026-12-06",
+  "contrasts": [
+    {
+      "estimand": "MARGINAL",
+      "estimand_label": "Ajout seul",
+      "family": "indoor",
+      "family_label": "Ambiance intérieure",
+      "gain_mae_mm": -0.0015705589757348875,
+      "id": "indoor.marginal.ElasticNet_dynamic",
+      "model": "ElasticNet_dynamic",
+      "model_label": "ElasticNet",
+      "n": 27,
+      "simultaneous_95_mm": {
+        "lower": -0.008986552310102976,
+        "status": "ESTIMABLE",
+        "upper": 0.005845434358633202
+      },
+      "verdict": "INCONCLUSIF"
+    },
+    {
+      "estimand": "MARGINAL",
+      "estimand_label": "Ajout seul",
+      "family": "indoor",
+      "family_label": "Ambiance intérieure",
+      "gain_mae_mm": -0.004828946430453124,
+      "id": "indoor.marginal.GAM_bounded_spline",
+      "model": "GAM_bounded_spline",
+      "model_label": "GAM borné",
+      "n": 27,
+      "simultaneous_95_mm": {
+        "lower": -0.011998462007973321,
+        "status": "ESTIMABLE",
+        "upper": 0.002340569147067072
+      },
+      "verdict": "INCONCLUSIF"
+    },
+    {
+      "estimand": "MARGINAL",
+      "estimand_label": "Ajout seul",
+      "family": "indoor",
+      "family_label": "Ambiance intérieure",
+      "gain_mae_mm": 0.0003174490458227064,
+      "id": "indoor.marginal.CatBoost_compact_CPU",
+      "model": "CatBoost_compact_CPU",
+      "model_label": "CatBoost CPU",
+      "n": 27,
+      "simultaneous_95_mm": {
+        "lower": -0.0034039950215720405,
+        "status": "ESTIMABLE",
+        "upper": 0.004038893113217454
+      },
+      "verdict": "INCONCLUSIF"
+    },
+    {
+      "estimand": "MARGINAL",
+      "estimand_label": "Ajout seul",
+      "family": "outdoor",
+      "family_label": "Environnement extérieur",
+      "gain_mae_mm": -0.0009568333037641046,
+      "id": "outdoor.marginal.ElasticNet_dynamic",
+      "model": "ElasticNet_dynamic",
+      "model_label": "ElasticNet",
+      "n": 27,
+      "simultaneous_95_mm": {
+        "lower": -0.007319499762041002,
+        "status": "ESTIMABLE",
+        "upper": 0.005405833154512792
+      },
+      "verdict": "INCONCLUSIF"
+    },
+    {
+      "estimand": "MARGINAL",
+      "estimand_label": "Ajout seul",
+      "family": "outdoor",
+      "family_label": "Environnement extérieur",
+      "gain_mae_mm": -0.005560521979151626,
+      "id": "outdoor.marginal.GAM_bounded_spline",
+      "model": "GAM_bounded_spline",
+      "model_label": "GAM borné",
+      "n": 27,
+      "simultaneous_95_mm": {
+        "lower": -0.012698409601534353,
+        "status": "ESTIMABLE",
+        "upper": 0.001577365643231101
+      },
+      "verdict": "INCONCLUSIF"
+    },
+    {
+      "estimand": "MARGINAL",
+      "estimand_label": "Ajout seul",
+      "family": "outdoor",
+      "family_label": "Environnement extérieur",
+      "gain_mae_mm": -0.0019761599011929314,
+      "id": "outdoor.marginal.CatBoost_compact_CPU",
+      "model": "CatBoost_compact_CPU",
+      "model_label": "CatBoost CPU",
+      "n": 27,
+      "simultaneous_95_mm": {
+        "lower": -0.006159534732303452,
+        "status": "ESTIMABLE",
+        "upper": 0.0022072149299175886
+      },
+      "verdict": "INCONCLUSIF"
+    },
+    {
+      "estimand": "MARGINAL",
+      "estimand_label": "Ajout seul",
+      "family": "joint",
+      "family_label": "Joint",
+      "gain_mae_mm": -0.004073615003250449,
+      "id": "joint.marginal.ElasticNet_dynamic",
+      "model": "ElasticNet_dynamic",
+      "model_label": "ElasticNet",
+      "n": 27,
+      "simultaneous_95_mm": {
+        "lower": -0.011877546828143744,
+        "status": "ESTIMABLE",
+        "upper": 0.003730316821642846
+      },
+      "verdict": "INCONCLUSIF"
+    },
+    {
+      "estimand": "MARGINAL",
+      "estimand_label": "Ajout seul",
+      "family": "joint",
+      "family_label": "Joint",
+      "gain_mae_mm": -8.075262089430148e-05,
+      "id": "joint.marginal.GAM_bounded_spline",
+      "model": "GAM_bounded_spline",
+      "model_label": "GAM borné",
+      "n": 27,
+      "simultaneous_95_mm": {
+        "lower": -0.0035135428158294545,
+        "status": "ESTIMABLE",
+        "upper": 0.0033520375740408513
+      },
+      "verdict": "INCONCLUSIF"
+    },
+    {
+      "estimand": "MARGINAL",
+      "estimand_label": "Ajout seul",
+      "family": "joint",
+      "family_label": "Joint",
+      "gain_mae_mm": 0.000615815194270633,
+      "id": "joint.marginal.CatBoost_compact_CPU",
+      "model": "CatBoost_compact_CPU",
+      "model_label": "CatBoost CPU",
+      "n": 27,
+      "simultaneous_95_mm": {
+        "lower": -0.002081197143991602,
+        "status": "ESTIMABLE",
+        "upper": 0.003312827532532868
+      },
+      "verdict": "INCONCLUSIF"
+    },
+    {
+      "estimand": "CONDITIONAL",
+      "estimand_label": "Ajout aux autres données",
+      "family": "indoor",
+      "family_label": "Ambiance intérieure",
+      "gain_mae_mm": 0.002593506982458532,
+      "id": "indoor.conditional.ElasticNet_dynamic",
+      "model": "ElasticNet_dynamic",
+      "model_label": "ElasticNet",
+      "n": 27,
+      "simultaneous_95_mm": {
+        "lower": -0.004012201592580731,
+        "status": "ESTIMABLE",
+        "upper": 0.009199215557497795
+      },
+      "verdict": "INCONCLUSIF"
+    },
+    {
+      "estimand": "CONDITIONAL",
+      "estimand_label": "Ajout aux autres données",
+      "family": "indoor",
+      "family_label": "Ambiance intérieure",
+      "gain_mae_mm": -0.001656172337276063,
+      "id": "indoor.conditional.GAM_bounded_spline",
+      "model": "GAM_bounded_spline",
+      "model_label": "GAM borné",
+      "n": 27,
+      "simultaneous_95_mm": {
+        "lower": -0.006568534663306603,
+        "status": "ESTIMABLE",
+        "upper": 0.003256189988754477
+      },
+      "verdict": "INCONCLUSIF"
+    },
+    {
+      "estimand": "CONDITIONAL",
+      "estimand_label": "Ajout aux autres données",
+      "family": "indoor",
+      "family_label": "Ambiance intérieure",
+      "gain_mae_mm": -0.0009091451032398846,
+      "id": "indoor.conditional.CatBoost_compact_CPU",
+      "model": "CatBoost_compact_CPU",
+      "model_label": "CatBoost CPU",
+      "n": 27,
+      "simultaneous_95_mm": {
+        "lower": -0.003999781125123736,
+        "status": "ESTIMABLE",
+        "upper": 0.002181490918643967
+      },
+      "verdict": "INCONCLUSIF"
+    },
+    {
+      "estimand": "CONDITIONAL",
+      "estimand_label": "Ajout aux autres données",
+      "family": "outdoor",
+      "family_label": "Environnement extérieur",
+      "gain_mae_mm": -0.001043536847250653,
+      "id": "outdoor.conditional.ElasticNet_dynamic",
+      "model": "ElasticNet_dynamic",
+      "model_label": "ElasticNet",
+      "n": 27,
+      "simultaneous_95_mm": {
+        "lower": -0.005794969765867483,
+        "status": "ESTIMABLE",
+        "upper": 0.0037078960713661773
+      },
+      "verdict": "INCONCLUSIF"
+    },
+    {
+      "estimand": "CONDITIONAL",
+      "estimand_label": "Ajout aux autres données",
+      "family": "outdoor",
+      "family_label": "Environnement extérieur",
+      "gain_mae_mm": -0.0022881862489297655,
+      "id": "outdoor.conditional.GAM_bounded_spline",
+      "model": "GAM_bounded_spline",
+      "model_label": "GAM borné",
+      "n": 27,
+      "simultaneous_95_mm": {
+        "lower": -0.009933229953843343,
+        "status": "ESTIMABLE",
+        "upper": 0.005356857455983811
+      },
+      "verdict": "INCONCLUSIF"
+    },
+    {
+      "estimand": "CONDITIONAL",
+      "estimand_label": "Ajout aux autres données",
+      "family": "outdoor",
+      "family_label": "Environnement extérieur",
+      "gain_mae_mm": -0.002247136139499839,
+      "id": "outdoor.conditional.CatBoost_compact_CPU",
+      "model": "CatBoost_compact_CPU",
+      "model_label": "CatBoost CPU",
+      "n": 27,
+      "simultaneous_95_mm": {
+        "lower": -0.005573340761628572,
+        "status": "ESTIMABLE",
+        "upper": 0.0010790684826288946
+      },
+      "verdict": "INCONCLUSIF"
+    },
+    {
+      "estimand": "CONDITIONAL",
+      "estimand_label": "Ajout aux autres données",
+      "family": "joint",
+      "family_label": "Joint",
+      "gain_mae_mm": 0.0,
+      "id": "joint.conditional.ElasticNet_dynamic",
+      "model": "ElasticNet_dynamic",
+      "model_label": "ElasticNet",
+      "n": 27,
+      "simultaneous_95_mm": {
+        "lower": null,
+        "status": "NON_ESTIMABLE",
+        "upper": null
+      },
+      "verdict": "INCONCLUSIF"
+    },
+    {
+      "estimand": "CONDITIONAL",
+      "estimand_label": "Ajout aux autres données",
+      "family": "joint",
+      "family_label": "Joint",
+      "gain_mae_mm": 0.0,
+      "id": "joint.conditional.GAM_bounded_spline",
+      "model": "GAM_bounded_spline",
+      "model_label": "GAM borné",
+      "n": 27,
+      "simultaneous_95_mm": {
+        "lower": null,
+        "status": "NON_ESTIMABLE",
+        "upper": null
+      },
+      "verdict": "INCONCLUSIF"
+    },
+    {
+      "estimand": "CONDITIONAL",
+      "estimand_label": "Ajout aux autres données",
+      "family": "joint",
+      "family_label": "Joint",
+      "gain_mae_mm": 0.0,
+      "id": "joint.conditional.CatBoost_compact_CPU",
+      "model": "CatBoost_compact_CPU",
+      "model_label": "CatBoost CPU",
+      "n": 27,
+      "simultaneous_95_mm": {
+        "lower": null,
+        "status": "NON_ESTIMABLE",
+        "upper": null
+      },
+      "verdict": "INCONCLUSIF"
+    },
+    {
+      "estimand": "MARGINAL_OFFSET_INVARIANTS",
+      "estimand_label": "Ajout seul · sans décalage de niveau",
+      "family": "comparator",
+      "family_label": "Comparateur traité",
+      "gain_mae_mm": 0.002550060482192021,
+      "id": "comparator.invariant.marginal.ElasticNet_dynamic",
+      "model": "ElasticNet_dynamic",
+      "model_label": "ElasticNet",
+      "n": 27,
+      "simultaneous_95_mm": {
+        "lower": -0.00571907817540857,
+        "status": "ESTIMABLE",
+        "upper": 0.010819199139792611
+      },
+      "verdict": "INCONCLUSIF"
+    }
+  ],
+  "exploratory": {
+    "feature_ranking": null,
+    "message": "Sélections, coefficients et permutations restent exploratoires ; aucune importance stable ni aucun classement public n’est défendable."
+  },
+  "global_test": {
+    "bootstrap_paths": 3999,
+    "contrast_universe": 19,
+    "display": "p = 0,226",
+    "estimable_contrasts": 16,
+    "p_value": 0.22638680659670166
+  },
+  "governance": {
+    "all_contrasts_inconclusive": true,
+    "causality_established": false,
+    "predictive_contribution_backtest": "INDISPONIBLE",
+    "public_basis": "CONCLUSION_BORNÉE_ENREGISTRÉE_LE_2026-10-01"
+  },
+  "joint_diagnostic": {
+    "causality": false,
+    "forecast": false,
+    "n": 147,
+    "p_value": null,
+    "pearson": -0.36820666445639855,
+    "scope": "DESCRIPTIF",
+    "spearman": -0.3901409068145213
+  },
+  "limitations": [
+    "16 plages simultanées sont calculables, dont 16 contiennent zéro. Pour 3 autres comparaisons, l’incertitude ne peut pas être chiffrée.",
+    "L’apport prédictif strict n’est pas testable rétrospectivement sans réception historique attestée.",
+    "Une absence de démonstration n’est ni une preuve d’absence, ni une conclusion causale."
+  ],
+  "metric": {
+    "definition": "MAE du socle moins MAE du modèle enrichi",
+    "interval_level": 0.95,
+    "label": "gain de MAE apparié",
+    "positive_means": "erreur moyenne plus faible avec le groupe de données ajouté",
+    "primary_block_length_physical_observations": 3,
+    "simultaneous": true,
+    "unit": "mm"
+  },
+  "provenance": "Comparaisons chronologiques des facteurs et variations de fissure mesurées jusqu’au 6 décembre 2026.",
+  "runtime_metadata": {
+    "editorial_updated": false,
+    "generated_at": "2026-12-06T11:23:01.534383+00:00",
+    "implementation_sha256": "39c3a9ad37da82567b4045b2462aa4908dcbd12d81287a76181cb6c34701fdb3",
+    "input_sha256": "8fecd260a30afe639614c2e4533cd41d77f0ef3471b027ded1432a9f52daf484",
+    "protocol_sha256": "aae7311886086f533477f2020a57c931cca60f6146f0bd6310519b6515361415",
+    "protocol_version": "stage3-m11-causal-v1",
+    "scientific_acceptance": false
+  },
+  "schema": "m12-factors-public/2",
+  "supports": [
+    {
+      "family": "Ambiance intérieure",
+      "n": 143,
+      "variables": "température et humidité"
+    },
+    {
+      "family": "Environnement extérieur",
+      "n": 143,
+      "variables": "température, humidité, pluie, vent, éclairement, UV et pression"
+    },
+    {
+      "family": "Joint",
+      "n": 146,
+      "variables": "valeurs strictement antérieures"
+    },
+    {
+      "family": "Comparateur traité",
+      "n": 79,
+      "variables": "amplitudes, dispersion, phases et heures d’extrema invariantes à l’offset"
+    }
+  ]
+}

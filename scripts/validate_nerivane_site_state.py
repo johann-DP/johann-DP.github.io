@@ -21,6 +21,7 @@ import stat
 import sys
 from typing import Any, Callable, Iterable, Mapping
 
+import four_card_rotation as four_cards
 import import_nerivane_v2_release as importer
 import promote_nerivane_v2_release as promoter
 import refresh_demo2_live_data as demo2_refresh
@@ -160,6 +161,7 @@ ACTIVE_SEO_MARKERS = (
 # Final owner-approved display refinements publish the common centered day
 # profile, add dotted plateau links, move joint annotations and recolor only
 # six weather curve sets. Nine matching thumbnails are recaptured at 8:5.
+# 2026-12-07: owner-approved four-card edition and schema-limited numerical rotations.
 DEFAULT_BASELINE: dict[str, Any] = {
     "contract_id": "DATAPREDICT-NERIVANE-SITE-STATES-V1",
     "source_commit": "a0cfc1dda472e1d7b592a5f23a5bfc06b3515f7c",
@@ -171,7 +173,7 @@ DEFAULT_BASELINE: dict[str, Any] = {
     },
     "maintenance_catalogue_fragment_sha256": "24f984b4ce8bfe678b0dc175331337623fd9c9fae2cde36a900dcd78d69d90f1",
     "catalogue_outside_sha256": "8d834bb4acc87c82e835895f0f2b6a69a392f05fd6d324996ff9ecab8f24f8ca",
-    "protected_snapshot_sha256": "be76f7e2d572594400d4f837e4219debc5664d0d9d96b5c5dba5339e9c26d3b9",
+    "protected_snapshot_sha256": "d2efaa95054b6a8da67e0873645eaf1b2107058b290a124f931a154f95735b99",
     "demo2_rotating_skeletons": {
         "fissure-recente-meme-format.html": "31adafb7971be8404356ed868992d6cd723a7543a2bd3777f4b6704e94dfcbbf",
         "joint-dilatation-rendu-site.html": "590b3a0ba42d5bc0e10b5ea57987c7bf7d583def98620fef732b6961dc85be13",
@@ -355,6 +357,12 @@ def _inventory(path: Path, relative: str) -> dict[str, dict[str, object]]:
                     payload = stage3.data_only_skeleton(current.stem, payload)
                 except (stage3.Stage3DataError, KeyError, TypeError, ValueError) as error:
                     raise _fail("NERIVANE_STAGE3_DATA_INVALID") from error
+            elif PurePosixPath(current_relative) in four_cards.ROTATING:
+                try:
+                    payload = four_cards.skeleton(PurePosixPath(current_relative), payload)
+                except (KeyError, IndexError, ValueError, TypeError, RecursionError,
+                        OverflowError, stage3.Stage3DataError) as error:
+                    raise _fail("NERIVANE_FOUR_CARD_DATA_INVALID") from error
             result[current_relative] = {
                 "kind": "file",
                 "mode": mode,

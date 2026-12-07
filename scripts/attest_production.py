@@ -31,6 +31,7 @@ M12_THUMBNAIL_NAMES = (
     "tested-factors.webp",
     "recent-crack-forecasts.webp",
     "pruning-follow-up.webp",
+    "wall-crack.webp",
 )
 THUMBNAIL_NAMES = (
     "building-geometry.webp",
@@ -56,19 +57,34 @@ THUMBNAIL_NAMES = (
 M12_ROOT = PurePosixPath("assets/analyses/demo-2/m12")
 M12_INTEGRATION_PATHS = (
     M12_ROOT / "assets/demo-fissures.css",
+    M12_ROOT / "assets/factors-impact.css",
+    M12_ROOT / "assets/factors-impact.js",
+    M12_ROOT / "assets/forecast-impact.css",
+    M12_ROOT / "assets/forecast-impact.js",
     M12_ROOT / "assets/logo-datapredict.png",
     M12_ROOT / "assets/m12-live.js",
     M12_ROOT / "assets/m12.css",
     M12_ROOT / "assets/m12.js",
     M12_ROOT / "assets/plotly.min.js",
     M12_ROOT / "assets/plotly.min.js.LICENSE.txt",
+    M12_ROOT / "assets/pruning-follow-data.js",
+    M12_ROOT / "assets/pruning-follow.css",
+    M12_ROOT / "assets/pruning-follow.js",
     M12_ROOT / "assets/site.css",
+    M12_ROOT / "assets/wall-chronology.css",
+    M12_ROOT / "assets/wall-chronology.js",
+    M12_ROOT / "assets/wall-crack.css",
+    M12_ROOT / "assets/wall-crack.js",
+    M12_ROOT / "assets/wall-series.js",
+    M12_ROOT / "data/factors-readable.json",
+    M12_ROOT / "data/factors-wall.json",
     M12_ROOT / "data/factors.json",
     M12_ROOT / "data/forecast.json",
     M12_ROOT / "data/pruning.json",
     M12_ROOT / "pages/factors.html",
     M12_ROOT / "pages/forecast.html",
     M12_ROOT / "pages/pruning.html",
+    M12_ROOT / "pages/wall-crack.html",
 )
 INTEGRATION_PATHS = (
     PurePosixPath("assets/js/demo2-crack-analysis.js"),

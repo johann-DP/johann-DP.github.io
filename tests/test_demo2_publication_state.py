@@ -117,9 +117,9 @@ class Demo2PublicationStateTests(unittest.TestCase):
         parser.close()
 
         identifiers = [preview["data-figure-id"] for preview in parser.previews]
-        self.assertEqual(len(identifiers), 21)
-        self.assertEqual(len(set(identifiers)), 21)
-        self.assertEqual(parser.figure_card_count, 21)
+        self.assertEqual(len(identifiers), 22)
+        self.assertEqual(len(set(identifiers)), 22)
+        self.assertEqual(parser.figure_card_count, 22)
         self.assertEqual(tuple(parser.external_figure_links), VALIDATED_FIGURE_LINKS)
         self.assertEqual(parser.iframe_count, 0)
         self.assertNotIn("Lecteur de restitution", page)

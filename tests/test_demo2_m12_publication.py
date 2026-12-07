@@ -60,6 +60,21 @@ class Demo2M12PublicationTests(unittest.TestCase):
             for forbidden in ("/media/", "target_id", "observation_id", "source_parent_ids"):
                 self.assertNotIn(forbidden, serialized)
 
+    def test_fourth_card_and_downloads_are_local_and_match_the_current_lot(self) -> None:
+        html = (M12 / "pages/wall-crack.html").read_text()
+        parser = HeadingParser()
+        parser.feed(html)
+        self.assertEqual(parser.h1, 1)
+        self.assertIn("../assets/analyses/demo-2/m12/pages/wall-crack.html", PAGE.read_text())
+        self.assertNotRegex(html, r'(?:src|href)=["\']https?://')
+        data = M12 / "data"
+        original, readable, extra = (json.loads((data / name).read_bytes()) for name in
+                                     ("factors.json", "factors-readable.json", "factors-wall.json"))
+        self.assertEqual(readable["contrasts"], original["contrasts"])
+        self.assertEqual(readable["global_test"], original["global_test"])
+        self.assertEqual(extra["date"], original["analysis_cutoff"])
+        self.assertIn("factors-readable.json", (M12 / "pages/factors.html").read_text())
+
     def test_public_scientific_counts_and_no_ninety_day_projection(self) -> None:
         factors = json.loads((M12 / "data/factors.json").read_text(encoding="utf-8"))
         forecast = json.loads((M12 / "data/forecast.json").read_text(encoding="utf-8"))

@@ -1,0 +1,115 @@
+(() => {
+  "use strict";
+  const d=pruningFollow;
+  const $=id=>document.getElementById(id);
+  const el=(name,txt)=>{const n=document.createElement(name);if(txt!==undefined)n.textContent=txt;return n;};
+  const date=s=>s?s.slice(0,10).split("-").reverse().join("/"):"—";
+  const day=s=>Date.parse(s.slice(0,10)+"T00:00:00Z");
+  const shift=(s,k)=>new Date(day(s)+86400000*k).toISOString().slice(0,10);
+  const mm=(v,n=3)=>v==null?"—":v.toLocaleString("fr-FR",{minimumFractionDigits:n,maximumFractionDigits:n});
+  const signed=v=>v==null?"—":(v>0?"+":"")+mm(v);
+  const work=d.actual?[d.actual.start,d.actual.end]:d.scheduled;
+  const upcoming=!d.actual, lock=d.mode.startsWith("locked"), fallback=d.mode.endsWith("fallback");
+  const dates=work.map(date).join(" – ");
+  const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+  const waiting=upcoming&&(d.awaiting_confirmation||today>=work[0]);
+  const period=waiting?"Réalisation à confirmer · dates annoncées":upcoming?"Élagage prévu":"Élagage documenté";
+  const issue=d.origin?new Intl.DateTimeFormat("fr-FR",{dateStyle:"short",timeStyle:"short",timeZone:"Europe/Paris"}).format(new Date(d.origin)):"—";
+  const wallStatus={planned:"À suivre après réalisation",pending:"En attente des journées complètes",no_anchor:"Référence indisponible",continuity:"Continuité instrumentale non établie",insufficient:"Jours comparables insuffisants"};
+  function table(root,headers,rows,empty,caption) {
+    if(!rows.length){root.replaceChildren(el("p",empty));return;}
+    const sc=el("div");sc.className="follow-scroll";const t=el("table");t.className="follow-table";sc.append(t);
+    if(caption)t.append(el("caption",caption));
+    const hr=t.createTHead().insertRow();headers.forEach(h=>{const cell=el("th",h);cell.scope="col";hr.append(cell);});
+    const body=t.createTBody();rows.forEach(row=>{const tr=body.insertRow();row.forEach((v,i)=>{const td=tr.insertCell();td.textContent=v;td.dataset.label=headers[i];});});root.replaceChildren(sc);
+  }
+  $("follow-fresh").textContent="Dernier relevé de fissure le "+date(d.cutoff)+" · dernière journée complète du mur le "+date(d.wall_through)+".";
+  $("follow-status").replaceChildren(el("strong",period+" du "+date(work[0])+" au "+date(work[1])+". "),
+    document.createTextNode(upcoming?"Les dates effectives et la nature exacte des travaux seront confirmées sur le terrain.":d.actual.nature+". Le suivi ultérieur est compté depuis le dernier jour de chantier."));
+  const last=d.crack.at(-1), metrics=[
+    [mm(last.value_mm,2)+" mm","Dernière ouverture mesurée",date(last.date)],
+    [lock?"Conservée":d.mode==="missing"?"Indisponible":"Provisoire","Référence de prévision",d.origin?"Calcul du "+issue+" (Paris)":"Aucune émission conservée admissible"],
+    [waiting?"À confirmer":upcoming?"À venir":String(d.post_count),"Relevés de fissure après travaux",upcoming?"À partir des dates effectives":("Depuis le "+date(shift(work[1],1)))]];
+  metrics.forEach(([a,b,c])=>{const n=el("div");n.className="metric";n.append(el("strong",a),el("span",b),el("small",c));$("follow-metrics").append(n);});
+  const predictedAfter=d.forecast.filter(p=>p.date>work[1]);
+  const targetSummary=predictedAfter.length ? (predictedAfter.length===1?"Une cible se situe":"Les cibles se situent")+" après la fin "+(upcoming?"prévue":"documentée")+" des travaux : "+predictedAfter.map(p=>date(p.date)+" ("+mm(p.mm)+" mm)").join(", ")+".":"Aucune date cible après la fin de l’intervention.";
+  $("follow-forecast-note").textContent=(d.origin?
+    (lock?"Référence conservée":"Scénario provisoire")+" du "+issue+" (heure de Paris). "+targetSummary+
+    (fallback?" Une émission plus récente existe mais sa copie pré-intervention manque. Le suivi utilise la dernière copie antérieure vérifiable.":""):
+    "Aucune référence antérieure vérifiable n’est disponible. Les mesures de la fissure restent consultables.")+
+    " Un écart à la prévision exige un relevé exactement à sa date cible.";
+  const hasInterval=t=>Number.isFinite(t.lo)&&Number.isFinite(t.hi);
+  table($("follow-targets"),["Date cible","Prévision (mm)","Plage 95 % (mm)","Mesure (mm)","Mesure moins prévision (mm)"],
+    d.forecast.map(t=>[date(t.date),mm(t.mm),hasInterval(t)?mm(t.lo)+" à "+mm(t.hi):"Indisponible",mm(t.observed,2),signed(t.diff)]),"Aucune prévision disponible.");
+  $("follow-wall-note").textContent=(d.anchor?
+    "Zéro correspond à la médiane de "+d.anchor.n+" journées communes, entre le "+date(d.anchor.start)+" et le "+date(d.anchor.end)+". ":
+    "Les journées comparables sont insuffisantes pour fixer la référence du mur. ")+
+    "Les lignes s’interrompent lorsque des jours manquent ou que la référence instrumentale change. Les deux courbes sont disponibles séparément.";
+  const wallSelect=$("follow-wall-date");
+  d.wall.forEach(r=>wallSelect.add(new Option(date(r.date),r.date)));if(d.wall.length)wallSelect.value=d.wall.at(-1).date;
+  function showDay(){const r=d.wall.find(w=>w.date===wallSelect.value);$("follow-wall-readout").textContent=!r?"Aucune journée disponible.":r.reason?"Journée exclue de la comparaison ("+(r.reason==="work"?"travaux":r.reason==="awaiting"?"réalisation et continuité à confirmer":"référence instrumentale non comparable")+"). Mesure dans le repère du capteur : "+mm(r.native[0])+" mm, avec correction : "+mm(r.native[1])+" mm.":
+    "Sans correction : "+signed(r.raw)+" mm. "+(r.corrected==null?"Température indisponible pour la correction.":"Avec correction : "+signed(r.corrected)+" mm.");}
+  showDay();wallSelect.addEventListener("change",showDay);
+  $("follow-calendar-copy").textContent=(upcoming?"Les dates du tableau supposent que le chantier se termine le "+date(work[1])+". Elles seront recalées sur la fin réelle. ":"Les dates sont comptées depuis la fin documentée de l’intervention. ")+
+    (d.base_crack?"Pour la variation de fissure, la référence conservée avant travaux est de "+mm(d.base_crack.mm,2)+" mm au "+date(d.base_crack.date)+". ":"")+
+    ((d.base_crack && d.latest_pre && d.base_crack.date!==d.latest_pre.date)?"Le dernier relevé antérieur retrouvé est celui du "+date(d.latest_pre.date)+" ("+mm(d.latest_pre.mm,2)+" mm). ":"")+
+    "Aux jalons J+28 et J+84, la dernière colonne donne aussi la première visite réellement effectuée dans les sept jours à partir de la date cible. Le mur est comparé sur des fenêtres de sept jours. Un tiret indique une valeur indisponible.";
+  table($("follow-milestones"),["Échéance","Date "+(upcoming?"indicative":"cible"),"Fissure mesurée (mm)","Écart au niveau avant (mm)","Écart à la prévision (mm)","Mur sur 7 jours","Visite des jalons J+28 et J+84"],
+    d.milestones.map(m=>["J+"+m.horizon,date(m.date),mm(m.measured,2),signed(m.change),signed(m.difference),m.wall?
+    signed(m.wall.raw)+" mm sans correction, "+signed(m.wall.corrected)+" mm avec correction ("+m.wall.days+" jours)":wallStatus[m.wall_status],m.nearby?date(m.nearby.date)+" (+"+m.nearby.delay+" j) · "+mm(m.nearby.measured,2)+" mm · écart avant "+signed(m.nearby.change)+" mm":m.horizon>=28?"Aucune visite disponible dans la fenêtre":"—"]));
+  function visits(id,rows) {table($(id),["Date du relevé","Ouverture (mm)","Écart au niveau avant (mm)","Écart à la prévision (mm)"],
+    rows.map(r=>[date(r.date),mm(r.measured,2),signed(r.change),signed(r.difference)]),upcoming?"Le décompte commencera après la fin réelle du chantier.":"Aucun relevé après la fin documentée du chantier.");}
+  visits("follow-first",d.first);visits("follow-all",d.post_visits);
+  $("follow-slope").textContent="Pour suivre la tendance, on compare les pentes médianes entre paires de visites durant les huit semaines précédant le début et de J+28 à J+84 après la fin. Il faut quatre visites réparties sur au moins 28 jours dans chaque fenêtre. Avant : "+
+    (d.slopes.before.value==null?"historique insuffisant":signed(d.slopes.before.value)+" mm par 28 jours ("+d.slopes.before.n+" visites du "+date(d.slopes.before.first)+" au "+date(d.slopes.before.last)+")")+
+    ". Après : "+(d.slopes.after.value==null?"en attente d’un recul suffisant":(d.slopes.after.complete?"fenêtre close, ":"estimation provisoire en cours de fenêtre, ")+signed(d.slopes.after.value)+" mm par 28 jours ("+d.slopes.after.n+" visites du "+date(d.slopes.after.first)+" au "+date(d.slopes.after.last)+")")+".";
+  $("follow-takeaway").textContent=waiting?"Le calendrier annoncé est atteint. Le suivi attend la confirmation des dates et du montage. Les mesures de la fissure et les lectures du capteur dans son propre repère restent consultables.":upcoming?"Les mesures décrivent pour le moment la situation avant l’élagage. La chronologie permettra de rechercher un changement durable de niveau ou de pente après l’intervention.":
+    "Les mesures postérieures renseignent l’évolution observée. La météo, le mouvement propre de la fissure et les changements du capteur restent des explications possibles.";
+  if(!window.Plotly)return;
+  const rawCol="#416f9f", corrCol="#087f86", crackCol="#153f68", amber="#a65c00";
+  const month=s=>new Intl.DateTimeFormat("fr-FR",{month:"short", year:"2-digit",timeZone:"UTC"}).format(new Date(day(s)));
+  function lineValues(rows,key,label,color){
+    const x=[],y=[],text=[];rows.forEach((r,i)=>{
+      if(i && r.date!==shift(rows[i-1].date,1)){x.push(null);y.push(null);text.push("");}
+      x.push(r.date);y.push(r[key]);text.push(date(r.date)+" UTC<br>"+label+" : "+signed(r[key])+" mm");
+    });return {x,y,text,type:"scatter",mode:"lines+markers",line:{color,width:2},marker:{color,size:4},name:label,hovertemplate:"%{text}<extra></extra>"};
+  }
+  const charts=[$("pruning-crack-chart"),$("pruning-wall-chart")];
+  function layout(chart,label,manual) {
+    const compact=chart.clientWidth<600;
+    const finish=[shift(work[1],Number($("follow-range").value)+4),shift(d.cutoff,3),shift(d.wall_through||d.cutoff,3)].sort().at(-1);
+    const start=d.left, tick=(day(finish)-day(start))/86400000>155?(compact?55:28):(compact?35:18);
+    const fraction=(day(work[0])-day(start))/(day(finish)-day(start));
+    const noteAnchor=fraction>.65?"right":fraction<.30?"left":"center";
+    const ticks=[];for(let s=shift(start,6);s<=finish;s=shift(s,tick))ticks.push(s);
+    return {width:chart.clientWidth,height:compact?325:380,margin:{l:compact?48:62,r:compact?12:22,t:50,b:42},
+      showlegend:false,hovermode:"closest",dragmode:false,paper_bgcolor:"#fff",plot_bgcolor:"#e5ecf6",font:{family:"system-ui, sans-serif",color:"#304b5d"},separators:", ",
+      xaxis:{type:"date",range:[start,finish],tickvals:ticks,ticktext:ticks.map(s=>compact?date(s).slice(0,5):date(s)),gridcolor:"white",fixedrange:true},
+      yaxis:{title:{text:"mm"},gridcolor:"white",zerolinecolor:"#788b96",fixedrange:true,automargin:true},
+      shapes:[{type:"rect",xref:"x",yref:"paper",x0:work[0],x1:shift(work[1],1),y0:0,y1:1,layer:"below",fillcolor:"rgba(210,144,36,0.22)",line:{color:"#966208",width:1,dash:upcoming?"dot":"solid"}}],
+      annotations:[{xref:"x",yref:"paper",x:work[0],y:1.04,showarrow:false,xanchor:noteAnchor,yanchor:"bottom",
+        text:(waiting?"Dates annoncées":upcoming?"Élagage prévu":"Élagage réalisé")+" · "+date(work[0]).slice(0,5)+"–"+date(work[1]).slice(0,5),font:{size:compact?10:12,color:"#76500c"}}],
+      hoverlabel:{bgcolor:"#fff",font:{color:"#153f68"}}};
+  }
+  function draw(){
+    const view=$("follow-mode").value;
+    $("follow-key-raw").hidden=view==="corrected";$("follow-key-corrected").hidden=view==="raw";
+    const m=d.crack, forecast=d.forecast;
+    const observed={type:"scatter",x:m.map(r=>r.date),y:m.map(r=>r.value_mm),mode:"markers",marker:{color:crackCol,size:8},
+      text:m.map(r=>date(r.date)+" · mesure "+mm(r.value_mm,2)+" mm"),hovertemplate:"%{text}<extra></extra>"};
+    const predicted={type:"scatter",x:forecast.map(r=>r.date),y:forecast.map(r=>r.mm),mode:"markers",marker:{color:amber,size:9,symbol:"diamond"},
+      text:forecast.map(r=>date(r.date)+" · prévision "+mm(r.mm)+" mm<br>"+(hasInterval(r)?"Plage à 95 % : "+mm(r.lo)+" à "+mm(r.hi)+" mm":"Plage indisponible")),hovertemplate:"%{text}<extra></extra>"};
+    const bounded=forecast.filter(hasInterval);
+    const intervals={type:"scatter",mode:"markers",x:bounded.map(r=>r.date),y:bounded.map(r=>r.mm),marker:{size:1,opacity:0},hoverinfo:"skip",
+      error_y:{type:"data",symmetric:false,color:amber,thickness:1.6,width:4,array:bounded.map(r=>r.hi-r.mm),arrayminus:bounded.map(r=>r.mm-r.lo)}};
+    const opt={responsive:false,displayModeBar:false,scrollZoom:false,displaylogo:false};
+    const wall=[];
+    if(view!=="corrected")wall.push(lineValues(d.wall,"raw","Sans correction",rawCol));
+    if(view!=="raw")wall.push(lineValues(d.wall,"corrected","Avec correction",corrCol));
+    return Promise.all([Plotly.react(charts[0],[observed,intervals,predicted],layout(charts[0],"fissure",true),opt),Plotly.react(charts[1],wall,layout(charts[1],"mur",false),opt)]);
+  }
+  let drawing=false,dirty=false;
+  async function render(){dirty=true;if(drawing)return;drawing=true;try{while(dirty){dirty=false;await draw();}}finally{drawing=false;}}
+  $("follow-mode").addEventListener("change",render);$("follow-range").addEventListener("change",render);
+  let width=charts[0].clientWidth;new ResizeObserver(()=>{if(charts[0].clientWidth!==width){width=charts[0].clientWidth;render();}}).observe(charts[0]);render();
+})();

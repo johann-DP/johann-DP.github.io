@@ -1,0 +1,7 @@
+#raccords details { margin: 16px 0; }
+#raccords .data-table { min-width: 0; }
+#raccords tbody th { background: white; font-weight: 600; }
+@media (max-width: 560px) {
+  #raccords .details-body { padding-inline: 8px; }
+  #raccords .data-table :is(td, th) { padding: 8px 4px; }
+}
