@@ -1,0 +1,32 @@
+#wall-overview {
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--m12-line);
+  border-radius: 8px;
+  overflow: hidden;
+  background: white;
+}
+.overview-legend .overview-band {
+  height: 12px;
+  background: rgba(8, 127, 134, .19);
+  border: 1px solid #78a7a9;
+}
+.overview-legend .overview-trend { border-top: 3px solid var(--m12-blue-deep); }
+.overview-legend .overview-steps { border-top: 2px dashed #9b5b05; }
+.overview-reader { margin: 8px 0 16px; }
+.overview-reader > summary {
+  padding: 8px 0;
+  width: fit-content;
+  min-height: 36px;
+  color: var(--m12-aqua-strong);
+  font-size: .9rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.overview-reader .chart-filter { max-width: 320px; margin: 6px 0; }
+#wall-reading { margin: 8px 0 12px; }
+#wall-path-detail { margin-top: 12px; }
+@media (max-width: 560px) {
+  .overview-legend { flex-direction: row; gap: 6px 14px; }
+  .overview-legend span { flex-basis: 100%; }
+}

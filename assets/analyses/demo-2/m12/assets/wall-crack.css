@@ -1,0 +1,68 @@
+.wall-plot-frame {
+  position: relative;
+  min-width: 0;
+  overflow: visible;
+  border: 1px solid var(--m12-line);
+  border-radius: 8px;
+  background: var(--m12-paper);
+}
+.wall-plot-frame svg { display: block; width: 100%; }
+.wall-plot-frame text { fill: var(--m12-ink); font: 13px ui-sans-serif, system-ui, sans-serif; }
+.wall-plot-frame .wall-tick { fill: var(--m12-muted); font-size: 12px; }
+.wall-plot-frame .wall-label { fill: var(--m12-heading); font-weight: 720; }
+.wall-plot-frame .wall-first { fill: var(--m12-aqua-strong); font-weight: 720; }
+.wall-plot-frame .wall-second { fill: #915800; font-weight: 720; }
+.wall-plot-frame .wall-hit {
+  fill: transparent;
+  stroke: transparent;
+  cursor: pointer;
+}
+.wall-plot-frame .wall-hit:focus-visible,
+.wall-plot-frame .wall-hit[data-active] {
+  outline: none;
+  fill: rgba(8, 127, 134, 0.045);
+  stroke: var(--m12-focus);
+  stroke-width: 1;
+}
+.wall-plot-frame .wall-float {
+  position: absolute;
+  z-index: 4;
+  width: max-content;
+  max-width: calc(100% - 12px);
+  padding: 8px 12px;
+  border: 1px solid #8da4b3;
+  border-radius: 7px;
+  background: var(--m12-paper);
+  box-shadow: 0 5px 16px rgba(16, 41, 54, 0.18);
+  color: var(--m12-ink);
+  font-size: .82rem;
+  line-height: 1.4;
+  pointer-events: none;
+}
+.wall-plot-frame .wall-float strong, .wall-plot-frame .wall-float span { display: block; }
+.wall-plot-key { align-items: center; }
+.wall-plot-key .wall-key-shape {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 7px;
+  vertical-align: middle;
+}
+.wall-plot-key .wall-key-before { border-radius: 50%; background: var(--m12-aqua-strong); }
+.wall-plot-key .wall-key-after {
+  border: 2px solid #915800;
+  background: var(--m12-paper);
+  transform: rotate(45deg);
+}
+.wall-plot-values { margin-top: 12px; }
+.wall-plot-values summary { width: fit-content; color: var(--m12-aqua-strong); font-size: .88rem; font-weight: 700; cursor: pointer; }
+.wall-plot-values .wall-scroll { overflow: auto; margin-block: 8px; }
+.wall-plot-values table { width: 100%; border-collapse: collapse; line-height: 1.4; font-size: .84rem; }
+.wall-plot-values :is(th,td) { padding: .55rem .65rem; border-bottom: 1px solid var(--m12-line); text-align: left; }
+.wall-plot-values th { background: var(--m12-soft); }
+.wall-plot-values caption { margin: 0 0 .45rem; color: var(--m12-muted); text-align: left; }
+@media (max-width:560px) {
+  .wall-plot-frame text { font-size: 12px; }
+  .wall-plot-frame .wall-tick { font-size: 11px; }
+  .wall-plot-key { align-items: flex-start; }
+}

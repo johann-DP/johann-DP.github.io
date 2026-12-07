@@ -467,8 +467,12 @@ def validate_stage3_outputs(site_root: Path, outputs: Mapping[PurePosixPath, byt
 def validate_stage3_data(site_root: Path) -> None:
     directory = site_root / ROOT
     require(directory.is_dir() and not directory.is_symlink(), "STAGE3_DIRECTORY_UNSAFE")
-    require({p.name for p in directory.iterdir()} == {f"{slug}.json" for slug in SLUGS},
-            "STAGE3_FILE_SET_INVALID")
+    files = {f"{slug}.json" for slug in SLUGS}
+    if (directory.parent / "pages/wall-crack.html").is_file():
+        for name in ("factors-readable.json", "factors-wall.json"):
+            parse(read_regular(directory / name))
+            files.add(name)
+    require({p.name for p in directory.iterdir()} == files, "STAGE3_FILE_SET_INVALID")
     outputs = {path: read_regular(site_root / path) for path in STAGE3_PATHS}
     validate_stage3_outputs(site_root, outputs)
 
