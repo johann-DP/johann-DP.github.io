@@ -22,11 +22,11 @@
   <p class="lead">La fissure du bâtiment s’ouvre par paliers. Sur le mur de soutènement côté route, un capteur enregistre une oscillation quotidienne. Un mouvement plus lent de ce mur pourrait-il précéder les ouvertures successives&nbsp;?</p>
 </header>
 <main id="contenu" class="page-content">
-  <p class="freshness-status">Analyse des mesures disponibles au 6 décembre 2026.</p>
-  <p class="insight"><strong>Les deux séries évoluent ensemble sur plusieurs mois après correction thermique.</strong> Quand on exige que le mouvement mesuré sur le mur précède entièrement l’ouverture de la fissure, le lien devient faible. Les observations laissent ouverte la question du rôle du mur.</p>
+  <p class="freshness-status">Analyse des mesures disponibles au 13 décembre 2026.</p>
+  <p class="insight"><strong>À trois mois, la corrélation entre les variations simultanées du mur et de la fissure va de +0,53 à +0,59 après correction thermique.</strong> Un lien de cause à effet supposerait aussi que le mouvement du mur précède l’ouverture. Le deuxième graphique examine cet ordre sur les mêmes visites.</p>
   <div class="metrics">
-    <div class="metric"><strong>148</strong><span>relevés manuels de la fissure</span><small>De décembre 2023 à décembre 2026</small></div>
-    <div class="metric"><strong>570 jours</strong><span>avec mesure du mur et température</span><small>Sur 586 journées complètes depuis mars 2025</small></div>
+    <div class="metric"><strong>149</strong><span>relevés manuels de la fissure</span><small>De décembre 2023 à décembre 2026</small></div>
+    <div class="metric"><strong>577 jours</strong><span>avec mesure du mur et température</span><small>Sur 593 journées complètes depuis mars 2025</small></div>
     <div class="metric"><strong>12 périodes</strong><span>de mesure du comparateur</span><small>Six façons de raccorder les niveaux après les interruptions</small></div>
   </div>
 
@@ -46,33 +46,33 @@
       <div class="chart-filter"><label for="wall-date">Jour observé</label><select id="wall-date"></select></div>
       <p id="wall-reading" aria-live="polite"></p>
     </details>
-    <p>La fissure passe de <strong>30,14 à 30,77 mm</strong> entre les relevés du 23 mars 2025 et du 6 décembre 2026. Pour le mur, les coupures d’alimentation peuvent remettre le capteur à zéro. Selon le niveau repris après chacune, l’indication corrigée du comparateur augmente de <strong>4,12 à 6,08 mm</strong> entre sa première et sa dernière journée exploitable. À trois mois, les variations du mur et de la fissure vont généralement dans le même sens après correction thermique. Sur les mêmes dates, cette association positive disparaît avec le signal non corrigé.</p>
+    <p>La fissure passe de <strong>30,14 à 30,80 mm</strong> entre les relevés du 23 mars 2025 et du 13 décembre 2026. Les coupures peuvent remettre le capteur du mur à zéro. Selon le raccord choisi, la variation corrigée entre sa première et sa dernière journée exploitable va de <strong>+4,16 à +6,12 mm</strong>.</p>
   </section>
 
   <section class="chart-section" aria-labelledby="titre-ordre">
     <h2 id="titre-ordre">Le mouvement du mur arrive-t-il en premier&nbsp;?</h2>
     <p>On mesure la variation du comparateur entre deux moyennes prises à quatre semaines d’intervalle, puis l’ouverture de la fissure entre deux visites ultérieures. Pour vérifier si cet ordre compte, on répète le calcul pour les <em>mêmes</em> visites en prenant cette fois le mouvement du mur entièrement <em>après</em> la seconde visite.</p>
     <div id="wall-timing"></div>
-    <p id="wall-order-plain">À trois mois, la corrélation vaut <strong>+0,15</strong> quand le mur est mesuré avant la fissure, et <strong>+0,10</strong> quand il est mesuré après. Le premier chiffre est proche de zéro et le second presque aussi élevé.</p>
-    <p id="wall-order-seasonal" hidden>Une fois le cycle annuel pris en compte, la corrélation à trois mois devient <strong>−0,20</strong> quand le mur est mesuré avant et <strong>+0,03</strong> quand il est mesuré après. Le changement de signe du premier chiffre montre que l’interprétation du mouvement antérieur dépend aussi de la saison.</p>
-    <p>Les 39 intervalles comparés à trois mois partagent de nombreuses mesures. Seuls trois ensembles complets, du premier relevé du mur au dernier, peuvent être séparés dans le temps.</p>
+    <p id="wall-order-plain">À trois mois, la corrélation vaut <strong>+0,14</strong> quand le mur est mesuré avant la fissure et <strong>+0,13</strong> quand il est mesuré après, sur les mêmes visites.</p>
+    <p id="wall-order-seasonal" hidden>Après prise en compte du cycle annuel, à trois mois, la corrélation vaut <strong>−0,20</strong> quand le mur est mesuré avant la fissure et <strong>+0,02</strong> quand il est mesuré après, sur les mêmes visites.</p>
+    <p>Les 40 intervalles comparés à trois mois peuvent partager des mesures. Au plus 3 ensembles complets, du premier relevé du mur au dernier, ont des périodes qui ne se recouvrent pas.</p>
   </section>
 
   <section class="chart-section" aria-labelledby="titre-paliers">
     <h2 id="titre-paliers">Une accumulation peut-elle annoncer un changement de palier&nbsp;?</h2>
-    <p>Le bâtiment pourrait accumuler une contrainte avant que la fissure ne s’ouvre d’un coup. Pour éprouver cette hypothèse, un indicateur additionne les mouvements successifs du comparateur dans un sens et donne moins de poids aux mouvements anciens. Deux des six changements de palier disposent d’assez d’historique pour ce test. Avec une mémoire de 28 jours, l’indicateur déclenche une alerte avant le saut de mars 2026 et manque celui de juillet. Huit autres alertes sont suivies d’un intervalle sans saut identifié.</p>
-    <p><strong>Le sens du trajet fournit un autre indice.</strong> On compare deux visites où le capteur revient à un niveau voisin, à température comparable, après avoir augmenté avant l’une et diminué avant l’autre. Il faut élargir les tolérances de niveau et de température pour trouver cinq paires comparables. Dans chacune, la fissure s’ouvre davantage après la baisse de l’indication. L’écart médian est de <strong>0,030 mm sur 28 jours</strong>.</p>
+    <p>Une accumulation de contrainte pourrait précéder une ouverture soudaine. Un indicateur additionne les mouvements du comparateur dans un sens et pondère moins les mouvements anciens. 2 changements de palier sur 6 disposent d’un signal antérieur exploitable. Avec une mémoire de 28 jours, l’indicateur annonce 1 des 2 sauts évaluables. Il se déclenche aussi 8 fois avant un intervalle sans saut.</p>
+    <p><strong>Le sens du trajet fournit un autre test.</strong> On compare deux visites où le capteur revient à un niveau voisin, à température comparable, après avoir augmenté avant l’une et diminué avant l’autre. 5 paires satisfont les tolérances élargies. L’écart médian d’ouverture ultérieure, hausse moins baisse, est de <strong>−0,030 mm pour 28 jours</strong>.</p>
     <details id="wall-path-detail" class="technical">
-      <summary>Voir les cinq comparaisons et leurs limites</summary>
+      <summary>Voir les comparaisons par paire et leurs limites</summary>
       <div class="details-body">
-        <p>Les critères initiaux (0,25 mm et 3 °C d’écart maximal entre deux visites) ne donnent aucune paire à cet horizon. Les cinq paires apparaissent en élargissant ces tolérances à 0,50 mm et 5 °C. Trois paires au plus ont des périodes de suivi entièrement séparées.</p>
+        <p>Les critères initiaux (0,25 mm et 3 °C d’écart maximal) donnent 0 paires. Avec des tolérances de 0,50 mm et 5 °C, 5 paires sont comparables. Leurs périodes de suivi peuvent se recouvrir.</p>
         <div id="wall-pairs"></div>
-        <p>Le sens de l’écart se retrouve dans les cinq paires avec la tendance de fissure lissée à 42 jours. Si l’on considère uniquement les hauteurs des paliers, l’écart médian devient nul. Le résultat dépend donc de ce que l’on cherche à expliquer dans l’ouverture de la fissure.</p>
+        <p>Sur les mêmes paires, l’écart médian d’ouverture « hausse moins baisse » vaut −0,045 mm pour 28 jours avec la tendance lissée à 42 jours et +0,000 mm avec les hauteurs de paliers.</p>
       </div>
     </details>
   </section>
 
-  <div class="takeaway"><strong>Que peut-on en conclure pour le bâtiment&nbsp;?</strong> Le sens du mouvement passé mérite d’être suivi. Les mesures n’établissent ni délai reproductible avant l’ouverture, ni seuil fiable avant les sauts. Elles ne suffisent donc pas à désigner le mur comme cause de la fissure ou à motiver des travaux sur celui-ci.</div>
+  <div class="takeaway"><strong>Que peut-on en conclure pour le bâtiment&nbsp;?</strong> Ces observations quantifient le lien entre les indications de deux instruments. Établir que le mur cause l’ouverture demanderait aussi de distinguer les influences saisonnières et les changements de référence du capteur.</div>
   <section class="chart-section" aria-labelledby="wall-apres">
     <h2 id="wall-apres">Que regarder après l’élagage&nbsp;?</h2>
     <p>Une inflexion du comparateur peut apparaître seule, ou précéder une modification de la fissure. Le suivi de l’élagage situe les mesures par rapport aux dates du chantier. Il permet de dater séparément les deux évolutions et de vérifier si elles persistent après prise en compte de la température. Le déplacement mesuré sur le mur et l’ouverture de la fissure gardent chacun leur référence et leur échelle.</p>
@@ -87,11 +87,11 @@
       <p>Pour la fissure, la tendance bleue est estimée à chaque visite à partir des 42 jours écoulés, par une méthode robuste aux valeurs isolées. Les paliers sont estimés sur l’ensemble de la série. Un saut se situe entre le dernier relevé de l’ancien palier et le premier du suivant. Son heure et sa date exactes restent inconnues.</p>
       <h3>Mesurer l’influence des interruptions et de la saison</h3>
       <p>Les six raccordements reprennent le dernier niveau horaire, les moyennes des jours ou des semaines d’extrémité, les profils aux mêmes heures ou deux prolongements des tendances locales. La bande représente leur minimum et leur maximum. Les niveaux pendant les coupures restent inconnus.</p>
-      <p>Sur les variations simultanées lissées à 42 jours dans les deux séries, la corrélation à trois mois va de +0,51 à +0,57 selon le raccord après correction thermique, et de −0,24 à −0,03 avant correction. À six mois, avec correction, elle passe de +0,72 à +0,79 à des valeurs comprises entre −0,41 et −0,31 lorsque l’on retire un cycle annuel aux deux séries. L’observation commune dure moins de deux ans, ce qui limite la séparation entre saison et évolution lente.</p>
+      <p>Après lissage à 42 jours des deux séries, la corrélation des variations simultanées à trois mois va de +0,53 à +0,59 selon le raccord avec correction thermique, et de −0,22 à −0,01 sans correction. À six mois, sur les séries corrigées, elle va de +0,71 à +0,78, et de −0,42 à −0,32 après retrait du cycle annuel.</p>
       <h3>Tester le délai, les alertes et la prévision sur des dates ultérieures</h3>
       <p>Dans le deuxième graphique, le mouvement du mur est la différence entre deux moyennes hebdomadaires espacées de 28 jours. Chaque mesure du mur utilisée dans le calcul « avant » précède le premier relevé de fissure. Le témoin « après » commence après le dernier. D’autres délais et durées ont été examinés. Les résultats changent sensiblement selon les épisodes de mesure retenus.</p>
-      <p>Parmi les six sauts de la segmentation principale, trois précèdent l’installation du comparateur et un survient après une interruption trop proche pour reconstituer 28 jours de mémoire. Une alerte se déclenche quand le score dépasse les trois quarts des scores déjà observés aux visites précédentes. Cela se produit neuf fois sur 47 intervalles évaluables. Une seule alerte précède un saut identifié. Un deuxième modèle, qui vide sa charge au franchissement d’un seuil, ne retrouve pas non plus de déclenchement reproductible avant les sauts.</p>
-      <p>Dans les essais chronologiques à 7 et 28 jours, la règle pouvant utiliser le mur donne respectivement 0,034 et 0,059 mm d’erreur absolue moyenne, contre 0,032 et 0,054 mm avec le modèle fondé sur la fissure seule. Les comparaisons portent sur 25 et 20 dates. Ces essais de mémoire du mouvement reconstituent ce que l’on aurait pu prévoir à l’époque. La <a href="factors.html">comparaison complémentaire des six raccordements</a> estime séparément l’apport de chaque méthode sur les mêmes visites. La <a href="forecast.html">carte des prévisions</a> permet de vérifier les valeurs effectivement annoncées avant les mesures. Aux horizons plus longs, la rareté des périodes distinctes empêche de choisir un délai de réponse.</p>
+      <p>Une alerte se déclenche quand le score dépasse les trois quarts des scores déjà disponibles aux visites précédentes. Sur 48 intervalles évaluables, 9 déclenchent une alerte. Parmi les intervalles contenant un saut et évaluables après constitution de l’historique, 1 ont une alerte préalable et 1 en sont dépourvus.</p>
+      <p>Dans les essais chronologiques à 7 et 28 jours, la règle pouvant utiliser le mur donne respectivement 0,034 et 0,056 mm d’erreur absolue moyenne, contre 0,033 et 0,052 mm pour le modèle fondé sur la fissure seule. Ces comparaisons portent sur 26 et 21 dates. Les essais reconstituent ce que l’on aurait pu prévoir à l’époque. La <a href="factors.html">comparaison des six raccordements</a> estime séparément leur apport. La <a href="forecast.html">carte des prévisions</a> permet de vérifier les valeurs effectivement annoncées avant les mesures.</p>
       <p class="data-source">Sources de cette analyse&nbsp;: relevés manuels de la fissure récente, comparateur automatique du mur routier et température extérieure de la station locale. La première figure commence en mars 2025, lorsque les deux suivis peuvent être mis en regard.</p>
     </div>
   </details>

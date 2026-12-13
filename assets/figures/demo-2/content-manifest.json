@@ -9,32 +9,32 @@
     {
       "path": "fissure-recente-meme-format.html",
       "role": "responsive_html_master",
-      "sha256": "45907552a04bb34d142daf9e70565cd361535be7e970645d8997d8e16e9f6b82",
-      "size_bytes": 69350
+      "sha256": "8c38882e1e90a1b7fe3f745a5024f2a058865d304ed910549647e60c3ab52fd3",
+      "size_bytes": 69586
     },
     {
       "path": "joint-dilatation-rendu-site.html",
       "role": "responsive_html_master",
-      "sha256": "7a82401c46d2a17804b5a0e39cf0e127e62fdcb89d47c843b0acad75ed6a3733",
-      "size_bytes": 54721
+      "sha256": "107067a3f9719c67ad62cd128facc25f4dc38518ea3d185aa88baf802c1bac56",
+      "size_bytes": 54971
     },
     {
       "path": "retaining-wall-sensor-source-values.html",
       "role": "responsive_html_master",
-      "sha256": "d526a67613826817716a1c4864179d36bde1603bbbec65ab1219f68c251d848f",
-      "size_bytes": 162877
+      "sha256": "a1e906c81b579531b2c425f74de5730a3608d441653b9b7d637d51280b35279f",
+      "size_bytes": 163192
     },
     {
       "path": "retaining-wall-extrema-hours.html",
       "role": "responsive_html_master",
-      "sha256": "d50081920ed2e460f5f5db1c81e72c37444d9f6830715077112f01f2442fcf1b",
-      "size_bytes": 135618
+      "sha256": "ec54a92bbf55fafd514034e74417216d6a4216c54c3f9c54fad44293cc355ede",
+      "size_bytes": 136301
     },
     {
       "path": "retaining-wall-median-day.html",
       "role": "responsive_html_master",
-      "sha256": "b3baa95875a6b29c95a9b532c76864451ff48bd80712c2941fc68ceec0ca2b4c",
-      "size_bytes": 49949
+      "sha256": "b1c3ba516de0c45ca29ee908e94e4047ba6290b84512c03f0b90388c43997b99",
+      "size_bytes": 50146
     },
     {
       "path": "building-geometry.html",
@@ -57,8 +57,8 @@
     {
       "path": "retaining-wall-sensor-processed-v2.html",
       "role": "responsive_html_master",
-      "sha256": "e8b9d7c38681ef752af8c1b4adbeb0e2549edcdbd8a0f8e1cb210a0499d3c4ae",
-      "size_bytes": 15845158
+      "sha256": "f3065bda542bbc10b7032e06444b8318e250129089ac158757f3dcdbc065fecd",
+      "size_bytes": 15943696
     }
   ],
   "manifest_version": 2
