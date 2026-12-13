@@ -1,5 +1,6 @@
 """Scope and causality checks for the four new numerical cards inside the frozen site."""
 import json
+import re
 from pathlib import Path
 import sys
 import unittest
@@ -19,27 +20,43 @@ class Stage3FourCardRotationTests(unittest.TestCase):
         self.assertNotIn(rules.M12 / "assets/m12.css", rules.ROTATING)
         self.assertNotIn(Path("demonstrations/fissures.html"), rules.ROTATING)
 
+    def measurement_span(self, name, content):
+        # Locate the approved field by its stable label. A value may occur in multiple slots.
+        selectors = {
+            "pruning": '<th scope="row">Fissure, relevés manuels</th><td>[^<]+</td><td>([^<]+)</td>',
+            "forecast": ('<caption>Erreur absolue moyenne[^<]+</caption>(?:(?!</table>).)*?'
+                         '<th scope="row">7 jours</th><td>[^<]+</td><td>([^<]+)</td>'),
+            "wall-crack": '<p id="wall-order-plain">[^<]+<strong>([^<]+)</strong>',
+        }
+        matches = list(re.finditer(selectors[name].encode(), content, re.DOTALL))
+        self.assertEqual(len(matches), 1, name)
+        return matches[0].span(1)
+
     def test_plain_measurement_changes_retain_the_approved_structure(self):
-        for name, old, updated in (("pruning","0,015","0,016"),
-                                   ("forecast","30,77 mm","30,78 mm"),
-                                   ("wall-crack","30,14","30,16")):
-            path = rules.M12 / "pages" / (name + ".html")
-            content = (ROOT / path).read_bytes()
-            new = content.replace(old.encode(), updated.encode(), 1)
-            self.assertNotEqual(new,content)
-            self.assertEqual(rules.skeleton(path,content),rules.skeleton(path,new))
+        for name in ("pruning", "forecast", "wall-crack"):
+            with self.subTest(page=name):
+                path = rules.M12 / "pages" / (name + ".html")
+                content = (ROOT / path).read_bytes()
+                start, end = self.measurement_span(name, content)
+                replacement = b"0,124" if content[start:end] == b"0,123" else b"0,123"
+                modified = content[:start] + replacement + content[end:]
+                self.assertNotEqual(modified, content)
+                self.assertEqual(rules.skeleton(path, content), rules.skeleton(path, modified))
 
     def test_active_markup_urls_and_unrelated_text_remain_frozen(self):
-        path = rules.M12/"pages/pruning.html"
-        content = (ROOT/path).read_bytes()
-        for old,new in ((b'0,015',b'<script>1</script>'),
-                        (b'0,015',b'<i>ok</i>'),(b'0,015',b'https://example.org'),
-                        (b'forecast.html',b'other.html'),(b'width=device-width',b'width=800'),
-                        ("Aller au contenu".encode(),b'Autre lien')):
-            modified = content.replace(old,new,1)
-            self.assertNotEqual(content,modified)
-            with self.assertRaises(ValueError):
-                rules.skeleton(path,modified)
+        path = rules.M12 / "pages/pruning.html"
+        content = (ROOT / path).read_bytes()
+        start, end = self.measurement_span("pruning", content)
+        for replacement in (b'<script>1</script>', b'<i>ok</i>', b'https://example.org'):
+            with self.subTest(measurement_replacement=replacement), self.assertRaises(ValueError):
+                rules.skeleton(path, content[:start] + replacement + content[end:])
+        for old, new in ((b'forecast.html', b'other.html'), (b'width=device-width', b'width=800'),
+                         ("Aller au contenu".encode(), b'Autre lien')):
+            with self.subTest(frozen_text=old):
+                modified = content.replace(old, new, 1)
+                self.assertNotEqual(content, modified)
+                with self.assertRaises(ValueError):
+                    rules.skeleton(path, modified)
 
     def test_only_contracted_json_assignments_are_executable(self):
         path = rules.M12 / "assets/wall-series.js"
@@ -51,8 +68,17 @@ class Stage3FourCardRotationTests(unittest.TestCase):
             rules.skeleton(path,document.replace(b'const wallCrackSeries =',b'window.wallCrackSeries =',1))
         with self.assertRaises(ValueError):
             rules.skeleton(path,document.replace(b'{"wall":',b'{"other":',1))
+        # Exercise the typed date in a controlled series, independent of the retained history.
+        assignment, comparisons = document.split(b"\n", 1)
+        prefix, payload = assignment.split(b" = ", 1)
+        series = json.loads(payload[:-1])
+        series["wall"] = [["2025-01-01", 1, [None] * 3, [None] * 3]]
+        def with_series():
+            return prefix + b" = " + json.dumps(series).encode() + b";\n" + comparisons
+        self.assertEqual(rules.skeleton(path, document), rules.skeleton(path, with_series()))
+        series["wall"][0][0] = "https://example.org"
         with self.assertRaises(ValueError):
-            rules.skeleton(path,document.replace(b'"2025-03-17"',b'"https://example.org"',1))
+            rules.skeleton(path, with_series())
 
     def test_factors_descriptions_and_method_names_cannot_rotate(self):
         path = rules.M12/"data/factors-readable.json"
@@ -79,18 +105,36 @@ class Stage3FourCardRotationTests(unittest.TestCase):
     def test_confirmed_january_observations_with_or_without_a_reference(self):
         path = rules.M12 / "assets/pruning-follow-data.js"
         initial = (ROOT / path).read_bytes()
-        v = json.loads(initial.split(b" = ", 1)[1][:-2])
         visit = dict(date="2027-01-03", measured=30.8, predicted=30.785,
                      difference=0.015, change=0.030)
         later = dict(date="2027-01-31", measured=30.8, predicted=None,
                      difference=None, change=0.030)
-        v.update(actual=dict(start="2026-12-28",end="2026-12-29",nature="Essai local",
-                             continuity="unchanged"), cutoff="2027-01-31",
-                 mode="locked", first=[visit,later],post_visits=[visit,later],post_count=2)
-        v["crack"].extend(dict(date=r["date"],value_mm=r["measured"]) for r in v["post_visits"])
-        v["milestones"][2]["nearby"] = dict(**later,delay=5)
-        for milestone in v["milestones"]:
-            milestone["change"] = None
+        # These January visits form a self-contained scenario even after real visits are published.
+        baseline = dict(date="2026-12-27", mm=30.77)
+        anchor = dict(start="2026-11-30", end="2026-12-27", n=28)
+        milestones = [
+            dict(date=day, horizon=horizon, nearby=None, change=None, difference=None,
+                 measured=None, predicted=None, wall=None, wall_status="pending")
+            for day, horizon in (("2027-01-05", 7), ("2027-01-12", 14),
+                                 ("2027-01-26", 28), ("2027-03-23", 84))
+        ]
+        milestones[2]["nearby"] = dict(**later, delay=5)
+        v = dict(
+            actual=dict(start="2026-12-28", end="2026-12-29", nature="Essai local",
+                        continuity="unchanged"),
+            anchor=anchor, awaiting_confirmation=False, base_crack=baseline,
+            beta=-0.14795608018181153, capture="2026-12-27T12:05:00+00:00",
+            crack=[dict(date=baseline["date"], value_mm=baseline["mm"]),
+                   *(dict(date=r["date"], value_mm=r["measured"]) for r in (visit, later))],
+            cutoff="2027-01-31", first=[visit, later],
+            forecast=[dict(date=visit["date"], mm=visit["predicted"], diff=visit["difference"],
+                           observed=visit["measured"], lo=None, hi=None)],
+            latest_pre=baseline, left="2026-09-04", milestones=milestones, mode="locked",
+            origin="2026-12-27T12:00:00+00:00", post_count=2, post_visits=[visit, later],
+            right="2027-03-23", scheduled=["2026-12-28", "2026-12-29"],
+            slopes=dict(before=dict(n=0, value=None), after=dict(n=2, value=0.0)),
+            wall=[], wall_through=None,
+        )
         for continuity, status, mode in (("unchanged","scored","locked"),
                                          ("changed","continuity","locked"),
                                          ("unknown","no_anchor","missing")):
