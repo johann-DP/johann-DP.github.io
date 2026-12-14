@@ -347,9 +347,9 @@
     "forecast": false,
     "n": 148,
     "p_value": null,
-    "pearson": -0.3563593041409584,
+    "pearson": -0.3677004514260176,
     "scope": "DESCRIPTIF",
-    "spearman": -0.3750807928340601
+    "spearman": -0.3881876707606519
   },
   "limitations": [
     "16 plages simultanées sont calculables, dont 16 contiennent zéro. Pour 3 autres comparaisons, l’incertitude ne peut pas être chiffrée.",
@@ -368,9 +368,9 @@
   "provenance": "Comparaisons chronologiques des facteurs et variations de fissure mesurées jusqu’au 13 décembre 2026.",
   "runtime_metadata": {
     "editorial_updated": false,
-    "generated_at": "2026-12-13T18:55:01.388070+00:00",
+    "generated_at": "2026-12-14T08:51:15.692886+00:00",
     "implementation_sha256": "39c3a9ad37da82567b4045b2462aa4908dcbd12d81287a76181cb6c34701fdb3",
-    "input_sha256": "8fc7de9d6fe3a223cad34d2f473a65e11be3d91da9ac57aa771f075de74b09a3",
+    "input_sha256": "4a7f805f83df42f5cf4cf64b5d1bc2d8c146698dcf56d0e010e8db5869cc5a00",
     "protocol_sha256": "aae7311886086f533477f2020a57c931cca60f6146f0bd6310519b6515361415",
     "protocol_version": "stage3-m11-causal-v1",
     "scientific_acceptance": false
