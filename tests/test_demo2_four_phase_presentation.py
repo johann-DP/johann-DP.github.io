@@ -40,7 +40,7 @@ VALIDATED_THUMBNAIL_SHA256 = {
     "building-geometry": "01f364967c3ad258dfa6b21daf32d369dfdaef00c0cc8714d5fc14f1612b5abe",
     "crack-history": "5d235eec95df9e7cda1b49b20c28d44b87e82d5044b0654203cc3af39d687201",
     "crack-recent": "bebec3f48638a2c5e5a9fdc3512800210535c253eb658571922e9cd90c805c12",
-    "expansion-joint": "6ce9e274383c2d8960bc091c592e03ccd3b0c6b2a774cf5ce917b3746c113ed3",
+    "expansion-joint": "095d987a91f741905ec5135b18c3b326488a7198888f7e22b0240e482d5723ba",
     "retaining-wall-source-values": "45b728c5902cb6cfb1377e326f99d562b2715a09d6c32418e2cc554507e48428",
     "retaining-wall-extrema-hours": "660214dbc036a2cee1126119441d966a84d91e423b56334084a28ae0954facb9",
     "retaining-wall-median-day": "f70c47fe36fc0317c49ea1f5f39318d210317a4a252d2119b071182e8a1ac224",
