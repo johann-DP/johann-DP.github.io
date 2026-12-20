@@ -18,11 +18,11 @@
   <p class="lead">Quelle ouverture peut-on attendre dans une, deux ou quatre semaines&nbsp;? Chaque prévision est enregistrée avant l’échéance, puis confrontée à la mesure si elle a lieu le jour prévu.</p>
 </header>
 <main id="contenu" class="page-content">
-  <p id="freshness-status" class="freshness-status" role="status">Mesures disponibles jusqu’au 13 décembre 2026. Vérification du dernier relevé disponible…</p>
+  <p id="freshness-status" class="freshness-status" role="status">Mesures disponibles jusqu’au 20 décembre 2026. Vérification du dernier relevé disponible…</p>
   <p class="insight"><strong>La prévision conserve le passé de la fissure et le calendrier.</strong> Dans les essais sur des dates ultérieures, la règle pouvant ajouter le comparateur réduit l’erreur moyenne à 0 des 3 horizons évaluables par rapport à la fissure seule. La dernière mesure connue sert de référence pour juger chaque prévision.</p>
   <div class="metrics">
-    <div class="metric"><strong>13 décembre 2026</strong><span>dernier relevé disponible</span><small>30,80 mm</small></div>
-    <div class="metric"><strong id="issue-targets">3</strong><span>échéances de la prévision affichée</span><small id="issue-date-caption">Enregistrée le 13 décembre 2026</small></div>
+    <div class="metric"><strong>20 décembre 2026</strong><span>dernier relevé disponible</span><small>30,87 mm</small></div>
+    <div class="metric"><strong id="issue-targets">3</strong><span>échéances de la prévision affichée</span><small id="issue-date-caption">Enregistrée le 20 décembre 2026</small></div>
     <div class="metric"><strong>7 / 14 / 28 j</strong><span>horizons étudiés</span><small>Durées comptées depuis le dernier relevé utilisé</small></div>
   </div>
 
@@ -47,11 +47,11 @@
 
   <section class="chart-section" aria-labelledby="issued-check-title">
     <h2 id="issued-check-title">Qu’ont donné les prévisions enregistrées avant la mesure&nbsp;?</h2>
-    <p>Du 2 octobre 2026 au 13 décembre 2026, 11 calculs ont produit 32 prévisions datées. Au dernier relevé du 13 décembre 2026, 20 sont comparables à une mesure du jour prévu, sur 9 dates distinctes. Pour 6 prévisions, l’échéance est passée sans mesure exacte. 6 visent une date postérieure au dernier relevé.</p>
+    <p>Du 2 octobre 2026 au 20 décembre 2026, 12 calculs ont produit 35 prévisions datées. Au dernier relevé du 20 décembre 2026, 22 sont comparables à une mesure du jour prévu, sur 10 dates distinctes. Pour 6 prévisions, l’échéance est passée sans mesure exacte. 7 visent une date postérieure au dernier relevé.</p>
     <div class="forecast-impact-scroll" role="region" aria-label="Erreurs des prévisions datées" tabindex="0">
       <table class="data-table"><caption>Erreur absolue moyenne en millimètres, sur les mêmes mesures à chaque horizon</caption>
         <thead><tr><th scope="col">Horizon</th><th scope="col">Prévisions comparables</th><th scope="col">Modèle enregistré</th><th scope="col">Dernière mesure répétée</th><th scope="col">Mesures dans la plage à 95&nbsp;%</th></tr></thead>
-        <tbody><tr><th scope="row">7 jours</th><td>7</td><td>0,025</td><td>0,021</td><td>7 sur 7</td></tr><tr><th scope="row">14 jours</th><td>7</td><td>0,046</td><td>0,031</td><td>7 sur 7</td></tr><tr><th scope="row">28 jours</th><td>6</td><td>0,057</td><td>0,038</td><td>5 sur 6</td></tr></tbody>
+        <tbody><tr><th scope="row">7 jours</th><td>8</td><td>0,033</td><td>0,028</td><td>8 sur 8</td></tr><tr><th scope="row">14 jours</th><td>8</td><td>0,054</td><td>0,040</td><td>7 sur 8</td></tr><tr><th scope="row">28 jours</th><td>6</td><td>0,057</td><td>0,038</td><td>5 sur 6</td></tr></tbody>
       </table>
     </div>
     <p>Répéter la dernière mesure donne une erreur moyenne plus faible à 3 des 3 horizons comparables. Les prévisions visant le même jour partagent la même observation. Ces petits effectifs limitent l’interprétation de la couverture des plages.</p>
@@ -62,23 +62,23 @@
     <div id="historical-controls"></div><div id="historical-summary" class="insight"></div>
     <div id="secondary-chart" role="region" aria-label="Comparaison chronologique des prévisions et des mesures"></div>
     <p>Le score WIS pénalise les plages d’incertitude trop larges et les mesures qui tombent en dehors. À chaque horizon, le graphique présente la méthode de modélisation qui obtient le plus faible WIS parmi les quatre candidates. La persistance, qui reprend la dernière mesure, apparaît en comparaison.</p>
-    <p id="historical-periods">6–7 jours : 40 essais, dont 20 avec une plage · 13–14 jours : 40 essais, dont 20 avec une plage · 27–28 jours : 40 essais, dont 19 avec une plage. Ensemble, ces horizons couvrent 81 dates de mesure distinctes.</p>
+    <p id="historical-periods">6–7 jours : 40 essais, dont 20 avec une plage · 13–14 jours : 40 essais, dont 20 avec une plage · 27–28 jours : 40 essais, dont 18 avec une plage. Ensemble, ces horizons couvrent 67 dates de mesure distinctes.</p>
   </section>
 
   <details class="technical"><summary>Lecture technique — apport du mur, sélection des modèles et limites</summary><div class="details-body">
     <h3>Le comparateur améliore-t-il le point prévu&nbsp;?</h3>
     <p>Un test complémentaire utilise la tendance de la fissure estimée sur ses 42 derniers jours et son écart à cette tendance. À chaque nouvelle date, le modèle peut ajouter le comparateur si cette option a amélioré les deux moitiés d’une série d’au moins huit prévisions passées comparables. L’ouverture future reste masquée pendant ce choix.</p>
     <div class="forecast-impact-scroll" role="region" aria-label="Impact du comparateur sur la prévision" tabindex="0"><table class="data-table">
-      <caption>Essais reconstitués au 13 décembre 2026 · prévision de l’ouverture réellement mesurée</caption>
+      <caption>Essais reconstitués au 20 décembre 2026 · prévision de l’ouverture réellement mesurée</caption>
       <thead><tr><th scope="col">Horizon</th><th scope="col">Dates comparées</th><th scope="col">Intervalles sans chevauchement, au plus</th><th scope="col">Fissure seule · erreur moyenne (mm)</th><th scope="col">Règle pouvant ajouter le mur · erreur moyenne (mm)</th><th scope="col">Choix du mur</th></tr></thead>
-      <tbody><tr><th scope="row">7 jours</th><td>26</td><td>26</td><td>0,0326</td><td>0,0344</td><td>15 sur 26</td></tr><tr><th scope="row">14 jours</th><td>26</td><td>18</td><td>0,0341</td><td>0,0355</td><td>9 sur 26</td></tr><tr><th scope="row">28 jours</th><td>21</td><td>7</td><td>0,0517</td><td>0,0565</td><td>2 sur 21</td></tr></tbody></table></div>
+      <tbody><tr><th scope="row">7 jours</th><td>27</td><td>27</td><td>0,0348</td><td>0,0365</td><td>15 sur 27</td></tr><tr><th scope="row">14 jours</th><td>27</td><td>18</td><td>0,0368</td><td>0,0381</td><td>9 sur 27</td></tr><tr><th scope="row">28 jours</th><td>22</td><td>8</td><td>0,0533</td><td>0,0579</td><td>2 sur 22</td></tr></tbody></table></div>
     <p>Les deux colonnes portent sur les mêmes cibles à chaque horizon. Les variantes examinent le signal brut ou corrigé de la température, le mouvement immédiat ou retardé et son accumulation dans chaque sens. Les caractéristiques du mur sont calculées sur une période instrumentale continue avec les données précédant l’origine. Les six raccordements des périodes éclairent la tendance longue dans <a href="wall-crack.html">l’étude du mur et de la fissure</a>. Plusieurs raccords utilisent les mesures qui suivent une reprise. La comparaison de ces reconstructions sur toute la campagne ne suffit pas à les introduire dans une prévision à date.</p>
-    <p>En combinant délai et durée de mémoire avec un historique continu plus exigeant, 9 essais à sept jours et 6 à vingt-huit jours permettent d’estimer une variante au moins. La règle en retient une sur 0 et 0 essais respectivement. Ces contrôles évaluent l’erreur sur l’ouverture, sans tester de gain sur les plages d’incertitude.</p>
+    <p>En combinant délai et durée de mémoire avec un historique continu plus exigeant, 10 essais à sept jours et 7 à vingt-huit jours permettent d’estimer une variante au moins. La règle en retient une sur 0 et 0 essais respectivement. Ces contrôles évaluent l’erreur sur l’ouverture, sans tester de gain sur les plages d’incertitude. Le capteur a repris le 17 décembre 2026 avec un nouveau point de départ. Les variations sont suivies dans chaque période sur les journées complètes, jusqu’au 19 décembre 2026. Le déplacement pendant la coupure reste inconnu. La figure « Signal brut du comparateur automatique » présente les mesures enregistrées de part et d’autre.</p>
     <h3>Pourquoi le modèle affiché peut changer d’un horizon à l’autre</h3>
     <p>À la date de chaque calcul, la sélection compare une tendance locale, ElasticNet (régression régularisée), un modèle de courbes lisses et CatBoost (arbres de décision). La règle retient le plus faible WIS sur les douze derniers essais communs dont les erreurs et les plages sont connues. En cas d’égalité, elle utilise l’erreur absolue moyenne (MAE), puis un ordre fixé. La persistance est le témoin. Une méthode sélectionnée peut donc avoir un point moins précis que ce témoin sur de nouvelles dates.</p>
     <p>La sélection du deuxième graphique porte, elle, sur toute sa période d’évaluation par horizon. Elle décrit le classement historique des méthodes. Le tableau des prévisions enregistrées plus haut mesure séparément ce qui s’est réellement passé après chaque enregistrement.</p>
     <h3>Dates, unités et incertitude</h3>
-    <p id="measurement-support-copy">149 relevés du 3 décembre 2023 au 13 décembre 2026. Les 40 derniers situent la prévision.</p>
+    <p id="measurement-support-copy">150 relevés du 3 décembre 2023 au 20 décembre 2026. Les 40 derniers situent la prévision.</p>
     <p>Les trois dates cibles de la prévision sont placées à 7, 14 et 28 jours du dernier relevé utilisé. Le délai réel restant dépend aussi de l’heure de calcul. Une échéance sans mesure exacte reste sans évaluation. Les points entre deux échéances ne sont pas des prévisions supplémentaires. La précision constructeur rapportée est de ±0,01 mm et des différences entre séances de mesure demeurent possibles.</p>
     <div id="technical-content"></div>
     <p class="data-source">Sources de cette restitution&nbsp;: relevés manuels de la fissure récente, prévisions horodatées et essais chronologiques. <a href="../data/forecast.json" download>Télécharger les valeurs de la projection et des essais affichés</a>.</p>
