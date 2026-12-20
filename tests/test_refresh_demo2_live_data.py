@@ -100,7 +100,7 @@ def ready_candidate(parent: Path, relative: str, payload: bytes) -> Path:
     return root
 
 
-def ready_candidates(parent: Path, payloads: dict[str, bytes]) -> Path:
+def ready_candidates(parent: Path, payloads: dict[str, bytes], *, roles=None) -> Path:
     root = parent / ("b" * 64)
     records = []
     for relative, payload in sorted(payloads.items()):
@@ -110,7 +110,7 @@ def ready_candidates(parent: Path, payloads: dict[str, bytes]) -> Path:
         records.append(
             {
                 "path": relative,
-                "role": refresh.PATTERN_ROLES.get(
+                "role": (roles or refresh.PATTERN_ROLES).get(
                     relative, "review_html_candidate"
                 ),
                 "sha256": hashlib.sha256(payload).hexdigest(),
@@ -280,6 +280,70 @@ class RefreshTests(unittest.TestCase):
         candidate = active.replace(b"2026-09-27", b"2026-99-99")
         with self.assertRaisesRegex(refresh.RefreshError, "TIME_RANGE_INVALID"):
             refresh.refresh_legacy(active, candidate)
+
+    def test_ready_restart_and_thumbnail_are_written_and_bound_to_the_actual_sensor(self):
+        site = Path(__file__).resolve().parents[1]
+        js = refresh.FIGURES / refresh.restart_data.TARGET
+        thumb = refresh.card_rotation.RESTART_THUMBNAIL
+        raw = refresh.FIGURES / "retaining-wall-sensor-source-values.html"
+        processed = refresh.FIGURES / refresh.PROCESSED_TARGET
+        payloads = {js.name:(site/js).read_bytes(),thumb.name:(site/thumb).read_bytes()}
+        with tempfile.TemporaryDirectory() as temporary:
+            tmp=Path(temporary)
+            bundle=ready_candidates(tmp/"inputs", payloads, roles=refresh.RESTART_READY_ROLES)
+            staged=refresh.build_staging(site,[bundle])
+            self.assertEqual(staged,{js:payloads[js.name],thumb:payloads[thumb.name],processed:(site/processed).read_bytes()})
+            refresh.apply_staging(staged,tmp/"staged")
+            for path,data in staged.items():
+                self.assertEqual((tmp/"staged"/path).read_bytes(),data)
+            self.assertEqual(refresh.ready_payloads([bundle]),{})
+
+            active=tmp/"active"
+            for path in (js,raw,processed,thumb):
+                destination=active/path
+                destination.parent.mkdir(parents=True,exist_ok=True)
+                destination.write_bytes((site/path).read_bytes())
+            series=refresh.restart_data.read(payloads[js.name])
+            raw_identity=series["source"]["sensor_snapshot_sha256"].encode()
+            (active/raw).write_bytes((site/raw).read_bytes().replace(raw_identity,b"0"*64))
+            with self.assertRaisesRegex(refresh.RefreshError,"RESTART_READY_SERIES_INVALID"):
+                refresh.build_staging(active,[bundle])
+            (active/raw).write_bytes((site/raw).read_bytes())
+            (active/processed).write_bytes((site/processed).read_bytes().replace(raw_identity,b"0"*64))
+            with self.assertRaisesRegex(refresh.RefreshError,"RESTART_PROCESSED_SNAPSHOT_DIVERGED"):
+                refresh.build_staging(active,[bundle])
+            (active/processed).write_bytes((site/processed).read_bytes().replace(b"</title>",b" altered</title>",1))
+            with self.assertRaisesRegex(refresh.RefreshError,"RESTART_PROCESSED_TEMPLATE_DIVERGED"):
+                refresh.build_staging(active,[bundle])
+            (active/processed).write_bytes((site/processed).read_bytes())
+
+            # An independently supplied companion without a thumbnail can be replayed unchanged.
+            single=ready_candidates(tmp/"single",{js.name:payloads[js.name]},roles=refresh.RESTART_READY_ROLES)
+            self.assertEqual(refresh.build_staging(site,[single]),{js:payloads[js.name]})
+            (active/js).write_bytes(refresh.restart_data.SKELETON)
+            with self.assertRaisesRegex(refresh.RefreshError,"THUMBNAIL_REQUIRED.*restart_thumbnail"):
+                refresh.build_staging(active,[single])
+            with self.assertRaisesRegex(refresh.RefreshError,"THUMBNAIL_STALE"):
+                refresh.build_staging(active,[bundle])
+            # Compare a complete new candidate, including its distinct validated 800×500 thumbnail.
+            (active/thumb).write_bytes((site/thumb.with_name("retaining-wall-source-values.webp")).read_bytes())
+            self.assertEqual(refresh.build_staging(active,[bundle]),staged)
+
+    def test_restart_ready_roles_pairing_and_manifest_hashes_are_enforced(self):
+        site = Path(__file__).resolve().parents[1]
+        js=refresh.restart_data.TARGET
+        image=refresh.card_rotation.RESTART_THUMBNAIL
+        with tempfile.TemporaryDirectory() as temporary:
+            tmp=Path(temporary)
+            bundle=ready_candidates(tmp/"untyped",{js:refresh.restart_data.SKELETON})
+            with self.assertRaisesRegex(refresh.RefreshError,"RESTART_READY_ROLE_INVALID"):
+                refresh.build_staging(site,[bundle])
+            bundle=ready_candidates(tmp/"orphan",{image.name:(site/image).read_bytes()},roles=refresh.RESTART_READY_ROLES)
+            with self.assertRaisesRegex(refresh.RefreshError,"THUMBNAIL_WITHOUT_SERIES"):
+                refresh.build_staging(site,[bundle])
+            (bundle/image.name).write_bytes(b"changed")
+            with self.assertRaisesRegex(refresh.RefreshError,"READY_MANIFEST_DIVERGED"):
+                refresh.build_staging(site,[bundle])
 
     def test_wind_direction_is_staged_with_desktop_and_mobile_data(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

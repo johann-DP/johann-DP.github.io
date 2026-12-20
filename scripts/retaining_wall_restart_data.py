@@ -185,6 +185,10 @@ def transition(current, candidate, *, weather=None):
                      and previous[5] == old_temp and following[5] == new_temp)
     return candidate
 
+def display_minute(series):
+    return series["coverage"]["raw_last_local"][:16] if series is not None else None
+
+
 def match_sensor(series, raw_html):
     """The independently published raw figure must identify exactly the same acquisition."""
     match = re.search(rb"const FIGURE_METADATA\s*=\s*(\{[^\n]*?\});", raw_html)

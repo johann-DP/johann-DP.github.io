@@ -1020,10 +1020,9 @@ def _prepare_restart_thumbnail(root, thumbnails, prepared, identifiers):
         series_name = active_validator.RESTART_TARGET
         previous_series = _read_regular(root / ACTIVE_ROOT_RELATIVE / series_name)
         if previous_series != prepared[series_name]:
-            def label(data):
-                series = active_validator.restart_data.read(data)
-                return series["coverage"]["raw_last_local"][:16] if series is not None else None
-            if label(previous_series) != label(prepared[series_name]):
+            validator = active_validator.restart_data
+            previous_minute = validator.display_minute(validator.read(previous_series))
+            if previous_minute != validator.display_minute(validator.read(prepared[series_name])):
                 raise _fail("DEMO2_PROMOTION_RESTART_THUMBNAIL_STALE")
         return None
     return payload
