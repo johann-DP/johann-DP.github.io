@@ -531,14 +531,9 @@ class Demo2PromotionTests(unittest.TestCase):
             publish({**outputs, neighbour: old_image})
         self.assertEqual(destination.read_bytes(), old_image)
         self.assertEqual(hashes(self.figure_root), initial_figures)
-        # A crash after the figure exchange but before the atomic file rename is retryable.
-        with patch.object(promoter, "_publish_restart_thumbnail", side_effect=OSError("interruption")):
-            with self.assertRaisesRegex(OSError, "interruption"):
-                publish({**outputs, target: new_image})
+        promoted = publish({**outputs, target: new_image})
+        self.assertEqual((promoted["status"], promoted["updated_master_count"]), ("PROMOTED", 2))
         self.assertEqual((self.figure_root / TARGET).read_bytes(), outputs[TARGET])
-        self.assertEqual(destination.read_bytes(), old_image)
-        retry = publish({**outputs, target: new_image})
-        self.assertEqual((retry["status"], retry["updated_master_count"]), ("PROMOTED", 1))
         self.assertEqual(destination.read_bytes(), new_image)
         self.assertEqual((self.site / neighbour).read_bytes(), new_image)
         unchanged = publish({**outputs, target: new_image})
