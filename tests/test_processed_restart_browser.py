@@ -1,0 +1,135 @@
+"""Exercise the actual weekly sidecar, controls and Plotly hover in Chromium."""
+import asyncio
+import json
+import os
+from pathlib import Path
+import shutil
+import signal
+import subprocess
+import tempfile
+import unittest
+from urllib.request import urlopen
+
+try:
+    import websockets
+except ImportError:
+    websockets = None
+
+
+CHROME = next((p for name in ("chromium-browser", "chromium", "google-chrome") if (p := shutil.which(name))), None)
+FIGURE = Path(__file__).resolve().parents[1] / "assets/figures/demo-2/retaining-wall-sensor-processed-v2.html"
+
+
+@unittest.skipUnless(CHROME and websockets, "Chromium and Python websockets required for rendered chart verification")
+class RestartBrowserTest(unittest.IsolatedAsyncioTestCase):
+    async def test_desktop_and_mobile(self):
+        for width, height in ((1280, 850), (390, 844)):
+            with self.subTest(width=width), tempfile.TemporaryDirectory() as profile:
+                proc = subprocess.Popen([CHROME, "--headless", "--no-sandbox", "--disable-gpu",
+                    "--disable-dev-shm-usage", "--disable-background-networking", "--no-first-run",
+                    "--remote-debugging-port=0", "--user-data-dir="+profile, "about:blank"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+                try:
+                    await asyncio.wait_for(self.check_chart(width, height, Path(profile)), 50)
+                finally:
+                    os.killpg(proc.pid, signal.SIGTERM)
+                    await asyncio.to_thread(proc.wait, timeout=10)
+
+    async def check_chart(self, width, height, profile):
+        port_file = profile / "DevToolsActivePort"
+        while not port_file.exists():
+            await asyncio.sleep(.1)
+        port = port_file.read_text().splitlines()[0]
+        with urlopen(f"http://127.0.0.1:{port}/json/list", timeout=5) as response:
+            page = next(p for p in json.load(response) if p["type"]=="page")
+        async with websockets.connect(page["webSocketDebuggerUrl"]) as socket:
+            sequence = 0
+
+            async def call(method, params):
+                nonlocal sequence
+                sequence += 1
+                await socket.send(json.dumps(dict(id=sequence, method=method, params=params)))
+                while True:
+                    message = json.loads(await socket.recv())
+                    if message.get("id") == sequence:
+                        self.assertNotIn("error", message)
+                        return message["result"]
+
+            async def js(expression):
+                out = await call("Runtime.evaluate", dict(expression=expression, returnByValue=True))
+                self.assertNotIn("exceptionDetails", out)
+                return out["result"].get("value")
+
+            async def ready(view, origin):
+                for _ in range(100):
+                    if await js(f"""document.querySelector('[data-active-view="{view}"][data-active-origin="{origin}"]')?.getAttribute("aria-busy")==="false" """):
+                        return
+                    await asyncio.sleep(.1)
+                self.fail(f"Completed chart unavailable on {width}px: {view}/{origin}")
+
+            await call("Emulation.setDeviceMetricsOverride", dict(width=width,height=height,deviceScaleFactor=1,mobile=width<500))
+            await call("Page.navigate", dict(url=FIGURE.as_uri()))
+            await ready("sequence", "all")
+            result = await js("""(() => {
+              const data=window.retainingWallRestart, c=data.coverage, origin=data.boundary.new_origin;
+              const plot=document.getElementById("sequence-plot"), trace=plot.data.find(t=>t.name==="Dernière lecture du capteur");
+              const latest=trace.x[0], inAxis=(v,r)=>v>=r[0]&&v<=r[1];
+              Plotly.Fx.hover(plot,[{curveNumber:plot.data.indexOf(trace),pointNumber:0}]);
+              const daily=plot.data.find(t=>t.name==="Médiane quotidienne"), partial=plot.data.find(t=>t.name==="Jour incomplet");
+              const dates=trace=>(trace.customdata||[]).filter(r=>r&&r[1]===origin).map(r=>r[0]);
+              const split=daily.customdata.every((r,i,a)=>!i||!r||!a[i-1]||r[1]===a[i-1][1]);
+              return {day:c.raw_last_local.slice(0,10),lastComplete:c.last_complete_day,raw:c.raw_last_measured_mm,
+                inspectable:trace.customdata[0][2],dateInHeader:document.querySelector("time").dateTime,
+                latest:latest,visible:inAxis(latest,plot._fullLayout.xaxis.range)&&inAxis(trace.y[0],plot._fullLayout.yaxis.range),
+                daily:dates(daily),partial:dates(partial),split,hover:plot.querySelector(".hoverlayer")?.textContent,
+                native:origin,rawTime:c.raw_last_local.slice(11,19),snapshotWidth:innerWidth};
+            })()""")
+            self.assertEqual(result["snapshotWidth"],width)
+            self.assertEqual(result["dateInHeader"][:10], result["day"])
+            self.assertTrue(result["visible"],result)
+            self.assertEqual(result["inspectable"],result["raw"])
+            self.assertTrue(result["split"])
+            self.assertIn(result["rawTime"],result["hover"])
+            self.assertIn(result["lastComplete"],result["daily"])
+            if result["day"] > result["lastComplete"]:
+                self.assertIn(result["day"],result["partial"])
+            await js('document.getElementById("tab-overview").click()')
+            await ready("overview","all")
+            self.assertTrue(await js(f'!!document.querySelector("#sequence-list [data-origin=\'{result["native"]}\']")'))
+            await js('document.getElementById("tab-thermal").click()')
+            await ready("thermal","all")
+            if result["day"] > result["lastComplete"]:
+                self.assertTrue(await js('document.getElementById("thermal-plot").data.find(t=>t.name==="Mesure quotidienne partielle").customdata.some(r=>r[0]===retainingWallRestart.coverage.raw_last_local.slice(0,10))'))
+            await js('document.getElementById("latest-origin").click()')
+            await ready("thermal",str(result["native"]))
+            endings=await js("""(() => {
+              const p=document.getElementById("thermal-plot"),c=retainingWallRestart.coverage;
+              const last=n=>p.data.find(t=>t.name===n).customdata.filter(Boolean).at(-1)?.[0];
+              return [last("Mesure horaire"),c.last_closed_local,last("Après normalisation"),c.last_normalized_local];
+            })()""")
+            self.assertEqual(endings[0],endings[1])
+            self.assertEqual(endings[2],endings[3])
+
+            if width == 1280:
+                # Simulate receiving the updated HTML and a stale adjacent data file.
+                stale_page=profile / FIGURE.name
+                shutil.copyfile(FIGURE,stale_page)
+                sidecar=FIGURE.with_name("retaining-wall-restart.js")
+                stale_script=sidecar.read_text().replace('"sensor_snapshot_sha256":"','"sensor_snapshot_sha256":"incompatible-',1)
+                self.assertNotEqual(stale_script,sidecar.read_text())
+                (profile/sidecar.name).write_text(stale_script)
+                await call("Page.navigate", dict(url=stale_page.as_uri()))
+                await ready("sequence", "all")
+                fallback = await js("""(() => {
+                  const p=document.getElementById("sequence-plot"), txt=document.getElementById("restart-coverage");
+                  return [txt.textContent, document.getElementById("latest-origin").hidden,
+                    p.data.some(t=>t.name==="Dernière lecture du capteur"), document.querySelector("time").dateTime];
+                })()""")
+                self.assertIn("synchronisation",fallback[0])
+                self.assertTrue(fallback[1])
+                self.assertFalse(fallback[2])
+                self.assertLess(fallback[3],result["dateInHeader"])
+
+
+if __name__ == "__main__":
+    unittest.main()
