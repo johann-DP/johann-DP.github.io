@@ -45,10 +45,23 @@
     "Zéro correspond à la médiane de "+d.anchor.n+" journées communes, entre le "+date(d.anchor.start)+" et le "+date(d.anchor.end)+". ":
     "Les journées comparables sont insuffisantes pour fixer la référence du mur. ")+
     "Les lignes s’interrompent lorsque des jours manquent ou que la référence instrumentale change. Les deux courbes sont disponibles séparément.";
+  const localPeriods=new Map();
+  for(const row of d.wall){
+    if(!row.local)continue;
+    if(!localPeriods.has(row.local_start))localPeriods.set(row.local_start,[]);
+    localPeriods.get(row.local_start).push({date:row.date,raw:row.local[0],corrected:row.local[1]});
+  }
+  if(localPeriods.size){
+    const description=$("pruning-wall-chart").closest("section").querySelector("h2 + p");
+    description.textContent="Chaque point résume 24 heures de mesures. Le sélecteur permet de comparer les variations avec ou sans correction thermique. Les périodes séparées par une coupure gardent chacune leur référence.";
+    $("follow-wall-note").append(" Les courbes en pointillés montrent les variations depuis la première journée complète avec météo de chaque période. Le décalage entre leurs zéros ne mesure pas un mouvement du mur.");
+  }
   const wallSelect=$("follow-wall-date");
   d.wall.forEach(r=>wallSelect.add(new Option(date(r.date),r.date)));if(d.wall.length)wallSelect.value=d.wall.at(-1).date;
   function showDay(){const r=d.wall.find(w=>w.date===wallSelect.value);$("follow-wall-readout").textContent=!r?"Aucune journée disponible.":r.reason?"Journée exclue de la comparaison ("+(r.reason==="work"?"travaux":r.reason==="awaiting"?"réalisation et continuité à confirmer":"référence instrumentale non comparable")+"). Mesure dans le repère du capteur : "+mm(r.native[0])+" mm, avec correction : "+mm(r.native[1])+" mm.":
-    "Sans correction : "+signed(r.raw)+" mm. "+(r.corrected==null?"Température indisponible pour la correction.":"Avec correction : "+signed(r.corrected)+" mm.");}
+    "Sans correction : "+signed(r.raw)+" mm. "+(r.corrected==null?"Température indisponible pour la correction.":"Avec correction : "+signed(r.corrected)+" mm.");
+    if(r?.local)$("follow-wall-readout").append(" Depuis le "+date(r.local_start)+" dans cette période : "+signed(r.local[0])+" mm sans correction. "+(r.local[1]==null?"Correction indisponible.":signed(r.local[1])+" mm avec correction."));
+  }
   showDay();wallSelect.addEventListener("change",showDay);
   $("follow-calendar-copy").textContent=(upcoming?"Les dates du tableau supposent que le chantier se termine le "+date(work[1])+". Elles seront recalées sur la fin réelle. ":"Les dates sont comptées depuis la fin documentée de l’intervention. ")+
     (d.base_crack?"Pour la variation de fissure, la référence conservée avant travaux est de "+mm(d.base_crack.mm,2)+" mm au "+date(d.base_crack.date)+". ":"")+
@@ -106,6 +119,15 @@
     const wall=[];
     if(view!=="corrected")wall.push(lineValues(d.wall,"raw","Sans correction",rawCol));
     if(view!=="raw")wall.push(lineValues(d.wall,"corrected","Avec correction",corrCol));
+    for(const [start,rows] of localPeriods){
+      for(const [key,label,color] of [["raw","Sans correction",rawCol],["corrected","Avec correction",corrCol]]){
+        if(view!=="both" && view!==key)continue;
+        const trace=lineValues(rows,key,label+" · depuis le "+date(start),color);
+        trace.line.dash="dot";
+        trace.marker.symbol="diamond";
+        wall.push(trace);
+      }
+    }
     return Promise.all([Plotly.react(charts[0],[observed,intervals,predicted],layout(charts[0],"fissure",true),opt),Plotly.react(charts[1],wall,layout(charts[1],"mur",false),opt)]);
   }
   let drawing=false,dirty=false;

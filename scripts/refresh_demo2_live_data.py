@@ -114,7 +114,7 @@ PROCESSED_BASE_TEMPLATE_SHA256 = (
 # Explicitly reviewed presentation; legacy patch.template continues to identify
 # its immutable scientific source, not permission to replace the public shell.
 PROCESSED_CURRENT_TEMPLATE_SHA256 = (
-    "4757bb395ad44010053340028f2bc39b130775425685f01fe828e303b9851064"
+    "768656f1b89786cd74be1979648484a40bb819717d54fd50643e1dc0d7ac50de"
 )
 MAX_PROCESSED_PATCH_BYTES = 32 * 1024 * 1024
 MAX_PROCESSED_MASTER_BYTES = 40 * 1024 * 1024

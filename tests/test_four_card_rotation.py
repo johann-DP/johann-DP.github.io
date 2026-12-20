@@ -154,6 +154,21 @@ class Stage3FourCardRotationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             rules.pruning(v)
 
+    def test_local_comparison_is_separate_from_scored_values(self):
+        body = (ROOT / rules.M12 / "assets/pruning-follow-data.js").read_text()
+        data = json.loads(body.removeprefix("const pruningFollow = ").removesuffix(";\n"))
+        row = data["wall"][-1]
+        row.update(raw=None, corrected=None, native=[0.6, 0.4], reason="continuity",
+                   local=[0.1, -0.02], local_start=data["wall"][-2]["date"])
+        rules.pruning(data)
+        row["raw"] = 0.1
+        with self.assertRaises(ValueError):
+            rules.pruning(data)
+        row["raw"] = None
+        row["local_start"] = "2099-01-01"
+        with self.assertRaises(ValueError):
+            rules.pruning(data)
+
     def test_full_snapshot_has_expected_hash(self):
         self.assertEqual(site.protected_snapshot_sha256(ROOT),
                          site.DEFAULT_BASELINE["protected_snapshot_sha256"])
