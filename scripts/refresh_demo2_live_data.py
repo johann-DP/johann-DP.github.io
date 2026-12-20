@@ -3781,10 +3781,11 @@ def _stage_restart(active_root: Path, candidates: Mapping[str, bytes],
             previous_thumbnail = (active_root / thumbnail_path).read_bytes()
             card_rotation.validate_thumbnail(previous_thumbnail)
             card_rotation.validate_thumbnail(thumbnail)
-            if current != candidate and previous_thumbnail == thumbnail:
-                previous = restart_data.read(current)
-                if restart_data.display_minute(previous) != restart_data.display_minute(series):
-                    raise RefreshError("REFRESH_RESTART_THUMBNAIL_STALE")
+            if previous_thumbnail == thumbnail and not restart_data.thumbnail_reusable(
+                    (active_root / master_path).read_bytes(), current, master, candidate, thumbnail):
+                raise RefreshError("REFRESH_RESTART_THUMBNAIL_STALE")
+        except restart_data.ThumbnailVerificationRequired as error:
+            raise RefreshError(f"REFRESH_RESTART_THUMBNAIL_RENDER_REQUIRED : {error}") from error
         except (OSError, ValueError) as error:
             raise RefreshError("REFRESH_RESTART_READY_THUMBNAIL_INVALID") from error
         staged[thumbnail_path] = thumbnail

@@ -1076,12 +1076,17 @@ def _prepare_restart_thumbnail(root, thumbnails, prepared, identifiers):
         raise _fail("DEMO2_PROMOTION_RESTART_THUMBNAIL_IDENTITY_INVALID")
     if previous == payload:
         series_name = active_validator.RESTART_TARGET
-        previous_series = _read_regular(root / ACTIVE_ROOT_RELATIVE / series_name)
-        if previous_series != prepared[series_name]:
-            validator = active_validator.restart_data
-            previous_minute = validator.display_minute(validator.read(previous_series))
-            if previous_minute != validator.display_minute(validator.read(prepared[series_name])):
-                raise _fail("DEMO2_PROMOTION_RESTART_THUMBNAIL_STALE")
+        master_name = "retaining-wall-sensor-processed-v2.html"
+        figures = root / ACTIVE_ROOT_RELATIVE
+        validator = active_validator.restart_data
+        try:
+            reusable = validator.thumbnail_reusable(
+                _read_regular(figures / master_name), _read_regular(figures / series_name),
+                prepared[master_name], prepared[series_name], payload)
+        except validator.ThumbnailVerificationRequired as error:
+            raise _fail(f"DEMO2_PROMOTION_RESTART_THUMBNAIL_RENDER_REQUIRED : {error}") from error
+        if not reusable:
+            raise _fail("DEMO2_PROMOTION_RESTART_THUMBNAIL_STALE")
         return None
     return payload
 
