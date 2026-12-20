@@ -375,8 +375,9 @@ def validate_active_figure_tree(
                 errors.append("figure traitée D2-CAP : gabarit divergent")
             required_processed_markers = (
                 b'<time id="processed-coverage-end"',
-                b'coverageEnd.textContent = sourceDateShort(P.metadata.coverage_end);',
-                b'coverageEnd.setAttribute("datetime", String(P.metadata.coverage_end)',
+                b'const lastTimestamp = RESTART ? RESTART.coverage.raw_last_local : P.metadata.coverage_end;',
+                b'coverageEnd.textContent = sourceDateShort(lastTimestamp)',
+                b'coverageEnd.setAttribute("datetime", String(lastTimestamp)',
             )
             for marker in required_processed_markers:
                 if marker not in processed:
