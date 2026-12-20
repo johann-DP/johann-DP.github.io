@@ -54,6 +54,7 @@ DEMO2_ROTATING_STRATEGIES: Mapping[str, str] = {
     "joint-dilatation-rendu-site.html": "manual",
     "retaining-wall-extrema-hours.html": "pattern",
     "retaining-wall-median-day.html": "pattern",
+    demo2_validator.RESTART_TARGET: "restart-series",
     "retaining-wall-sensor-source-values.html": "sensor",
     "retaining-wall-sensor-processed-v2.html": "processed",
     "weather/complements/meteo_explorateur_toutes_mesures.html": "complement",
@@ -77,7 +78,8 @@ DEMO2_EXPECTED_ENTRIES = {
 if (
     not set(DEMO2_ROTATING_STRATEGIES).issubset(DEMO2_EXPECTED_ENTRIES)
     or any(
-        DEMO2_EXPECTED_ENTRIES[relative] != "responsive_html_master"
+        DEMO2_EXPECTED_ENTRIES[relative] != (
+            "restart_series_data" if relative == demo2_validator.RESTART_TARGET else "responsive_html_master")
         for relative in DEMO2_ROTATING_STRATEGIES
     )
 ):
@@ -175,6 +177,7 @@ DEFAULT_BASELINE: dict[str, Any] = {
     "catalogue_outside_sha256": "8d834bb4acc87c82e835895f0f2b6a69a392f05fd6d324996ff9ecab8f24f8ca",
     "protected_snapshot_sha256": "405c6e0f0b33c0825aaab6d1a43d87713c4c5ce9b060fe905b93c515797cdc71",
     "demo2_rotating_skeletons": {
+        "retaining-wall-restart.js": "a305c904bd268de00096250e247f0aa95980f562f969034b44cd299dbbce9dff",
         "fissure-recente-meme-format.html": "31adafb7971be8404356ed868992d6cd723a7543a2bd3777f4b6704e94dfcbbf",
         "joint-dilatation-rendu-site.html": "590b3a0ba42d5bc0e10b5ea57987c7bf7d583def98620fef732b6961dc85be13",
         "retaining-wall-extrema-hours.html": "d4d116c6bfbe839ddf87f23879d79b3f833e6fefed045f6b14ff1e3ce6fa909d",
@@ -419,6 +422,9 @@ def _demo2_rotation_skeleton(payload: bytes, strategy: str) -> bytes:
         return _demo2_complement_skeleton(payload)
     if strategy == "processed":
         return demo2_refresh.processed_data_only_skeleton(payload)
+    if strategy == "restart-series":
+        demo2_validator.restart_data.read(payload)
+        return demo2_validator.restart_data.SKELETON
     if strategy == "pattern":
         return demo2_refresh.pattern_data_only_skeleton(payload)
     raise _fail("NERIVANE_DEMO2_ROTATION_CONTRACT_INVALID")
@@ -473,7 +479,7 @@ def _validate_demo2_rotation(root: Path, baseline: Mapping[str, Any]) -> None:
     except (demo2_validator.Demo2FigureValidationError, OSError) as error:
         raise _fail("NERIVANE_DEMO2_ACTIVE_FIGURES_INVALID") from error
     if result != {
-        "figure_file_count": 25,
+        "figure_file_count": 26,
         "html_master_count": 18,
         "state": "VALIDÉ",
         "status": "VERIFIED",

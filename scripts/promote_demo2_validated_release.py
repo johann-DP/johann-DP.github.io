@@ -152,6 +152,7 @@ PROMOTION_TARGETS: Mapping[str, Mapping[str, tuple[str, str, str]]] = {
 # crack/joint masters.
 
 PREPARED_OUTPUT_STRATEGIES: Mapping[str, str] = {
+    active_validator.RESTART_TARGET: "restart-series",
     "fissure-recente-meme-format.html": "manual",
     "joint-dilatation-rendu-site.html": "manual",
     "retaining-wall-extrema-hours.html": "pattern",
@@ -519,6 +520,11 @@ def _merge_prepared_output(current: bytes, prepared: bytes, strategy: str) -> by
     """Re-prove a prepared live output against the current visual master."""
     if type(prepared) is not bytes or not prepared:
         raise _fail("DEMO2_PROMOTION_PREPARED_PAYLOAD_INVALID")
+    if strategy == "restart-series":
+        try:
+            return active_validator.restart_data.transition(current, prepared)
+        except ValueError as error:
+            raise _fail("DEMO2_PROMOTION_RESTART_INVALID") from error
     if not prepared.lower().startswith(b"<!doctype html>"):
         raise _fail("DEMO2_PROMOTION_HTML_INVALID")
     if strategy == "manual":
@@ -1060,7 +1066,7 @@ def _journal(transaction: Path) -> dict[str, Any]:
         or not value["targets"]
         or any(
             not isinstance(target, str)
-            or target not in active_validator.HTML_MASTER_PATHS
+            or target not in active_validator.HTML_MASTER_PATHS | {active_validator.RESTART_TARGET}
             for target in value["targets"]
         )
     ):

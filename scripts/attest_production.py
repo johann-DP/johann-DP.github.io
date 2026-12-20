@@ -325,6 +325,21 @@ def load_expected_files(root: Path) -> tuple[ExpectedFile, ...]:
             f"trouvé : {len(figures)} ({len(set(figure_paths))} uniques)"
         )
 
+    restart_name = "retaining-wall-restart.js"
+    restart = FIGURE_ROOT / restart_name
+    manifest = json.loads(_repository_path(root, FIGURE_MANIFESTS[0]).read_bytes())
+    matches = [f for f in manifest["files"] if f.get("path") == restart_name]
+    master_path = FIGURE_ROOT / "retaining-wall-sensor-processed-v2.html"
+    master = _repository_path(root, master_path).read_bytes()
+    companions = []
+    if matches or (root / restart).exists() or restart_name.encode() in master:
+        if len(matches) != 1 or matches[0].get("role") != "restart_series_data":
+            raise AttestationError("série de reprise du comparateur absente du manifeste")
+        expected_restart = _expected_local_file(root, restart, "demo2_integration")
+        if (matches[0].get("sha256") != expected_restart.sha256
+                or matches[0].get("size_bytes") != expected_restart.size_bytes):
+            raise AttestationError("série de reprise du comparateur divergente du manifeste")
+        companions.append(expected_restart)
     integrations = [
         _expected_local_file(root, relative, "demo2_integration")
         for relative in INTEGRATION_PATHS
@@ -349,6 +364,7 @@ def load_expected_files(root: Path) -> tuple[ExpectedFile, ...]:
     all_expected = (
         *figures,
         *integrations,
+        *companions,
         *nerivane_integrations,
         *nerivane_bundle,
         *nerivane_v2_staged,

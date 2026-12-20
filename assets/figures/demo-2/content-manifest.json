@@ -59,6 +59,12 @@
       "role": "responsive_html_master",
       "sha256": "d88715dd87ebf4e5de651672a7b7344df042339d0b918215c3832d5d0144468b",
       "size_bytes": 16007073
+    },
+    {
+      "path": "retaining-wall-restart.js",
+      "role": "restart_series_data",
+      "sha256": "a456da55c72bc7f7c898f8e3ae089b886b166dd3429e9fb6722bf9b6e94be86b",
+      "size_bytes": 12013
     }
   ],
   "manifest_version": 2
