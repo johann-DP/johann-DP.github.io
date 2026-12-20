@@ -243,11 +243,18 @@ def pruning(v):
     for r in v["crack"]:
         keys(r,"date value_mm"); day(r["date"]); num(r["value_mm"])
     for r in v["wall"]:
-        keys(r,"date raw corrected native reason"); day(r["date"])
+        local_period = "local" in r
+        keys(r,"date raw corrected native reason" + (" local local_start" if local_period else ""))
+        day(r["date"])
         optional(num,r["raw"]); optional(num,r["corrected"])
         require(r["reason"] in (None,"awaiting","continuity","work"))
         if r["native"] is not None:
             size(r["native"],2); num(r["native"][0]); optional(num,r["native"][1])
+        if local_period:
+            day(r["local_start"]); size(r["local"],2)
+            num(r["local"][0]); optional(num,r["local"][1])
+            require(r["local_start"] <= r["date"] and r["reason"] == "continuity")
+            require(r["native"] is not None and r["raw"] is None and r["corrected"] is None)
     for r in v["forecast"]:
         keys(r,"date diff hi lo mm observed"); day(r["date"]); num(r["mm"])
         for k in ("diff","hi","lo","observed"): optional(num,r[k])
