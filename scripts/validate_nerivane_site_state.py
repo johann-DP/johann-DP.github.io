@@ -173,7 +173,7 @@ DEFAULT_BASELINE: dict[str, Any] = {
     },
     "maintenance_catalogue_fragment_sha256": "24f984b4ce8bfe678b0dc175331337623fd9c9fae2cde36a900dcd78d69d90f1",
     "catalogue_outside_sha256": "8d834bb4acc87c82e835895f0f2b6a69a392f05fd6d324996ff9ecab8f24f8ca",
-    "protected_snapshot_sha256": "a59a44dfd4e231fdfb5c150755ab68c53084e552d4f498cfce058fb77966e522",
+    "protected_snapshot_sha256": "d0b392d2a83811ec721927cc3b837858e709e698e04a6420366c01b0f55238e1",
     "demo2_rotating_skeletons": {
         "fissure-recente-meme-format.html": "31adafb7971be8404356ed868992d6cd723a7543a2bd3777f4b6704e94dfcbbf",
         "joint-dilatation-rendu-site.html": "590b3a0ba42d5bc0e10b5ea57987c7bf7d583def98620fef732b6961dc85be13",

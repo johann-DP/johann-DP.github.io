@@ -51,7 +51,11 @@
     if(!localPeriods.has(row.local_start))localPeriods.set(row.local_start,[]);
     localPeriods.get(row.local_start).push({date:row.date,raw:row.local[0],corrected:row.local[1]});
   }
-  if(localPeriods.size)$("follow-wall-note").append(" Les courbes en pointillés montrent les variations depuis la première journée complète avec météo de chaque période. Chaque courbe a son propre zéro. Un décalage entre deux périodes ne mesure donc pas le déplacement du mur pendant la coupure.");
+  if(localPeriods.size){
+    const description=$("pruning-wall-chart").closest("section").querySelector("h2 + p");
+    description.textContent="Chaque point résume 24 heures de mesures. Le sélecteur permet de comparer les variations avec ou sans correction thermique. Les périodes séparées par une coupure gardent chacune leur référence.";
+    $("follow-wall-note").append(" Les courbes en pointillés montrent les variations depuis la première journée complète avec météo de chaque période. Le décalage entre leurs zéros ne mesure pas un mouvement du mur.");
+  }
   const wallSelect=$("follow-wall-date");
   d.wall.forEach(r=>wallSelect.add(new Option(date(r.date),r.date)));if(d.wall.length)wallSelect.value=d.wall.at(-1).date;
   function showDay(){const r=d.wall.find(w=>w.date===wallSelect.value);$("follow-wall-readout").textContent=!r?"Aucune journée disponible.":r.reason?"Journée exclue de la comparaison ("+(r.reason==="work"?"travaux":r.reason==="awaiting"?"réalisation et continuité à confirmer":"référence instrumentale non comparable")+"). Mesure dans le repère du capteur : "+mm(r.native[0])+" mm, avec correction : "+mm(r.native[1])+" mm.":
