@@ -20,9 +20,11 @@ from pathlib import Path, PurePosixPath
 import re
 import shutil
 import stat
+import tempfile
 import sys
 from typing import Any, Iterable, Mapping, Sequence
 
+import four_card_rotation as card_rotation
 import import_demo2_validated_release as importer
 import refresh_demo2_live_data as live_refresh
 import validate_demo2_active_figures as active_validator
@@ -30,6 +32,7 @@ import refresh_demo2_stage3_data as stage3
 
 
 SITE_ROOT = Path(__file__).resolve().parents[1]
+RESTART_THUMBNAIL = card_rotation.RESTART_THUMBNAIL
 ACTIVE_ROOT_RELATIVE = PurePosixPath("assets/figures/demo-2")
 TRANSACTION_ROOT_RELATIVE = PurePosixPath(
     "assets/validated-releases/.demo2-promotions"
@@ -720,25 +723,17 @@ def _fsync_directory(path: Path) -> None:
 
 
 def _write_journal(transaction: Path, journal: Mapping[str, object]) -> None:
-    temporary = transaction / f".{JOURNAL_NAME}.pending"
-    payload = _canonical_json(dict(journal))
-    descriptor = os.open(
-        temporary,
-        os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
-        0o600,
-    )
-    try:
-        view = memoryview(payload)
-        while view:
-            count = os.write(descriptor, view)
-            if count <= 0:
-                raise OSError("short write")
-            view = view[count:]
-        os.fsync(descriptor)
-    finally:
-        os.close(descriptor)
-    os.replace(temporary, transaction / JOURNAL_NAME)
-    _fsync_directory(transaction)
+    with tempfile.NamedTemporaryFile(dir=transaction, prefix=".journal-", delete=False) as handle:
+        temporary = Path(handle.name)
+        try:
+            handle.write(_canonical_json(dict(journal)))
+            handle.flush()
+            os.fsync(handle.fileno())
+            os.replace(temporary, transaction / JOURNAL_NAME)
+            _fsync_directory(transaction)
+        finally:
+            temporary.unlink(missing_ok=True)
+
 
 
 def _set_phase(transaction: Path, journal: dict[str, Any], phase: str) -> None:
@@ -858,12 +853,48 @@ def _after_exchange() -> None:
     """Test hook executed after the new subtree becomes visible."""
 
 
+def _durable_file(path: Path, payload: bytes) -> None:
+    with path.open("xb") as handle:
+        handle.write(payload)
+        handle.flush()
+        os.fsync(handle.fileno())
+
+
+def _sync_subtree(path: Path) -> None:
+    for directory, _, filenames in os.walk(path, topdown=False):
+        for name in filenames:
+            with (Path(directory) / name).open("rb") as handle:
+                os.fsync(handle.fileno())
+        _fsync_directory(Path(directory))
+
+
+def _thumbnail_recovery_bytes(root: Path, transaction: Path, journal, *, committed: bool):
+    """Prove both retained images and the currently visible bytes before repairing either tree."""
+    if journal["version"] == 2:
+        return None
+    target = root / RESTART_THUMBNAIL
+    if target.resolve() != target:
+        raise _fail("DEMO2_PROMOTION_RECOVERY_DIVERGED")
+    images = {}
+    for state in ("old", "new"):
+        image = _read_regular(transaction / (state + "-thumbnail.webp"))
+        if _sha256(image) != journal["thumbnail_sha256"][state]:
+            raise _fail("DEMO2_PROMOTION_RECOVERY_DIVERGED")
+        images[state] = image
+    current = _read_regular(target)
+    if current not in images.values():
+        raise _fail("DEMO2_PROMOTION_RECOVERY_DIVERGED")
+    desired = images["new" if committed else "old"]
+    return desired if desired != current else None
+
+
 def _promote_outputs_locked(
     root: Path,
     active_root: Path,
     transaction_root: Path,
     outputs: Mapping[str, bytes],
     source_ids: Sequence[str],
+    thumbnail: bytes | None = None,
 ) -> dict[str, object]:
     """Activate already proved outputs while the caller holds the site lock."""
     old_digest = _tree_digest(active_root)
@@ -872,7 +903,7 @@ def _promote_outputs_locked(
         for target, payload in outputs.items()
         if _read_regular(active_root / target) != payload
     }
-    if not changed:
+    if not changed and thumbnail is None:
         return {
             "active_tree_sha256": old_digest,
             "source_ids": list(source_ids),
@@ -888,6 +919,12 @@ def _promote_outputs_locked(
         "source_ids": list(source_ids),
         "targets": sorted(changed),
     }
+    if thumbnail is not None:
+        previous_thumbnail = _read_regular(root / RESTART_THUMBNAIL)
+        thumbnail_hashes = {"old": _sha256(previous_thumbnail), "new": _sha256(thumbnail)}
+        identity["thumbnail_sha256"] = thumbnail_hashes
+        # A recovered, rolled-back run keeps its evidence; a retry owns a fresh journal.
+        identity["attempt"] = os.urandom(16).hex()
     transaction_id = _sha256(_canonical_json(identity))
     transaction = transaction_root / transaction_id
     counterpart = transaction / COUNTERPART_NAME
@@ -931,6 +968,13 @@ def _promote_outputs_locked(
             "transaction_id": transaction_id,
             "version": 2,
         }
+        if thumbnail is not None:
+            journal.update(version=3, thumbnail_sha256=thumbnail_hashes)
+            _durable_file(transaction / "old-thumbnail.webp", previous_thumbnail)
+            _durable_file(transaction / "new-thumbnail.webp", thumbnail)
+            _sync_subtree(counterpart)
+            _fsync_directory(transaction_root)
+            _fsync_directory(transaction_root.parent)
         _write_journal(transaction, journal)
         _set_phase(transaction, journal, PHASE_COMMITTING)
         exchanged = False
@@ -940,6 +984,8 @@ def _promote_outputs_locked(
             _fsync_directory(active_root.parent)
             _fsync_directory(transaction)
             _after_exchange()
+            if thumbnail is not None:
+                _publish_restart_thumbnail(root, transaction, thumbnail)
             _validate_tree(root, active_root)
             if (
                 _tree_digest(active_root) != new_digest
@@ -955,6 +1001,9 @@ def _promote_outputs_locked(
                     _fsync_directory(transaction)
                 except Exception as rollback_error:
                     raise _fail("DEMO2_PROMOTION_ROLLBACK_FAILED") from rollback_error
+            image = _thumbnail_recovery_bytes(root, transaction, journal, committed=False)
+            if image is not None:
+                _publish_restart_thumbnail(root, transaction, image)
             if _tree_digest(active_root) != old_digest:
                 raise _fail("DEMO2_PROMOTION_ROLLBACK_DIVERGED") from error
             _set_phase(transaction, journal, PHASE_ROLLED_BACK)
@@ -970,8 +1019,19 @@ def _promote_outputs_locked(
         "source_ids": list(source_ids),
         "status": "PROMOTED",
         "transaction_id": transaction_id,
-        "updated_master_count": len(changed),
+        "updated_master_count": len(changed) + int(thumbnail is not None),
     }
+
+
+def _recover_pending_pairs(root: Path, transaction_root: Path) -> None:
+    for entry in transaction_root.iterdir():
+        if not importer.HASH_PATTERN.fullmatch(entry.name) or not (entry / "old-thumbnail.webp").is_file():
+            continue
+        if not (entry / JOURNAL_NAME).is_file():
+            continue  # Preparation stopped before it could switch either public path.
+        journal = _journal(entry)
+        if journal["version"] == 3 and journal["phase"] in (PHASE_PREPARED, PHASE_COMMITTING):
+            _recover_locked(root, entry, journal)
 
 
 def promote_validated_releases(
@@ -982,6 +1042,7 @@ def promote_validated_releases(
     transaction_root = root.joinpath(*TRANSACTION_ROOT_RELATIVE.parts)
     identifiers = tuple(release_ids)
     with _lock(transaction_root):
+        _recover_pending_pairs(root, transaction_root)
         _validate_tree(root, active_root)
         outputs = _collect_outputs(root, active_root, identifiers)
         result = _promote_outputs_locked(
@@ -993,6 +1054,59 @@ def promote_validated_releases(
         )
     result["release_ids"] = list(identifiers)
     return result
+
+
+def _prepare_restart_thumbnail(root, thumbnails, prepared, identifiers):
+    if len(thumbnails) != 1 or not {
+        active_validator.RESTART_TARGET, "retaining-wall-sensor-processed-v2.html"
+    }.issubset(prepared):
+        raise _fail("DEMO2_PROMOTION_RESTART_THUMBNAIL_SOURCES_INCOMPLETE")
+    payload = thumbnails[0]
+    target = root / RESTART_THUMBNAIL
+    if target.resolve() != target:
+        raise _fail("DEMO2_PROMOTION_TARGET_INVALID")
+    previous = _read_regular(target)
+    try:
+        card_rotation.validate_thumbnail(previous)
+        card_rotation.validate_thumbnail(payload)
+    except ValueError as error:
+        raise _fail("DEMO2_PROMOTION_RESTART_THUMBNAIL_INVALID") from error
+    image_ids = [item for item in identifiers if item.startswith("restart-thumbnail:")]
+    if image_ids != ["restart-thumbnail:" + _sha256(payload)]:
+        raise _fail("DEMO2_PROMOTION_RESTART_THUMBNAIL_IDENTITY_INVALID")
+    if previous == payload:
+        series_name = active_validator.RESTART_TARGET
+        master_name = "retaining-wall-sensor-processed-v2.html"
+        figures = root / ACTIVE_ROOT_RELATIVE
+        validator = active_validator.restart_data
+        try:
+            reusable = validator.thumbnail_reusable(
+                _read_regular(figures / master_name), _read_regular(figures / series_name),
+                prepared[master_name], prepared[series_name], payload)
+        except validator.ThumbnailVerificationRequired as error:
+            raise _fail(f"DEMO2_PROMOTION_RESTART_THUMBNAIL_RENDER_REQUIRED : {error}") from error
+        if not reusable:
+            raise _fail("DEMO2_PROMOTION_RESTART_THUMBNAIL_STALE")
+        return None
+    return payload
+
+
+def _publish_restart_thumbnail(root: Path, transaction_root: Path, payload: bytes) -> None:
+    target = root / RESTART_THUMBNAIL
+    with tempfile.NamedTemporaryFile(dir=transaction_root, delete=False) as handle:
+        temporary = Path(handle.name)
+        try:
+            handle.write(payload)
+            handle.flush()
+            os.fchmod(handle.fileno(), 0o644)
+            os.fsync(handle.fileno())
+            os.replace(temporary, target)
+            _fsync_directory(target.parent)
+            _fsync_directory(transaction_root)
+        finally:
+            temporary.unlink(missing_ok=True)
+    if _read_regular(target) != payload:
+        raise _fail("DEMO2_PROMOTION_POST_COMMIT_DIVERGED")
 
 
 def promote_prepared_outputs(
@@ -1011,19 +1125,30 @@ def promote_prepared_outputs(
     active_root = root.joinpath(*ACTIVE_ROOT_RELATIVE.parts)
     transaction_root = root.joinpath(*TRANSACTION_ROOT_RELATIVE.parts)
     with _lock(transaction_root):
+        _recover_pending_pairs(root, transaction_root)
         _validate_tree(root, active_root)
         analyses = {PurePosixPath(path): payload for path, payload in outputs.items()
                     if PurePosixPath(path) in stage3.STAGE3_PATHS}
+        thumbnail_items = [(path, payload) for path, payload in outputs.items()
+                           if PurePosixPath(path) == RESTART_THUMBNAIL]
+        if any(str(path) != str(RESTART_THUMBNAIL) for path, _ in thumbnail_items):
+            raise _fail("DEMO2_PROMOTION_PREPARED_TARGET_INVALID")
+        thumbnails = [payload for _, payload in thumbnail_items]
         figures = {path: payload for path, payload in outputs.items()
-                   if PurePosixPath(path) not in stage3.STAGE3_PATHS}
+                   if PurePosixPath(path) not in stage3.STAGE3_PATHS and PurePosixPath(path) != RESTART_THUMBNAIL}
         # Prove both complete candidates before either local subtree is touched.
         if analyses:
             stage3.validate_stage3_outputs(root, analyses)
         prepared = _collect_prepared_outputs(active_root, figures) if figures else {}
+        restart = active_validator.RESTART_TARGET
+        if not thumbnails and (any(i.startswith("restart-thumbnail:") for i in identifiers)
+                               or (restart in prepared and prepared[restart] != _read_regular(active_root / restart))):
+            raise _fail("DEMO2_PROMOTION_RESTART_THUMBNAIL_REQUIRED")
+        thumbnail = _prepare_restart_thumbnail(root, thumbnails, prepared, identifiers) if thumbnails else None
         if not prepared and not analyses:
             raise _fail("DEMO2_PROMOTION_PREPARED_SET_INVALID")
         result = _promote_outputs_locked(
-            root, active_root, transaction_root, prepared, identifiers,
+            root, active_root, transaction_root, prepared, identifiers, thumbnail,
         ) if prepared else {"status": "ALREADY_ACTIVE", "updated_master_count": 0}
         if analyses:
             analysis_result = stage3.promote_stage3_outputs(root, analyses, identifiers)
@@ -1049,10 +1174,18 @@ def _journal(transaction: Path) -> dict[str, Any]:
         "transaction_id",
         "version",
     }
+    v3 = isinstance(value, dict) and value.get("version") == 3
+    if v3:
+        required.add("thumbnail_sha256")
+        hashes = value.get("thumbnail_sha256")
+        if (not isinstance(hashes, dict) or set(hashes) != {"old", "new"}
+                or any(not isinstance(h, str) or not importer.HASH_PATTERN.fullmatch(h) for h in hashes.values())
+                or hashes["old"] == hashes["new"]):
+            raise _fail("DEMO2_PROMOTION_STATE_INVALID")
     if (
         not isinstance(value, dict)
         or set(value) != required
-        or value.get("version") != 2
+        or type(value.get("version")) is not int or value["version"] not in (2, 3)
         or value.get("phase") not in PHASES
         or value.get("counterpart") != COUNTERPART_NAME
         or value.get("transaction_id") != transaction.name
@@ -1066,7 +1199,7 @@ def _journal(transaction: Path) -> dict[str, Any]:
             for identifier in value["source_ids"]
         )
         or not isinstance(value.get("targets"), list)
-        or not value["targets"]
+        or (not value["targets"] and not v3)
         or any(
             not isinstance(target, str)
             or target not in active_validator.HTML_MASTER_PATHS | {active_validator.RESTART_TARGET}
@@ -1083,43 +1216,42 @@ def recover_transaction(
     if importer.HASH_PATTERN.fullmatch(transaction_id) is None:
         raise _fail("DEMO2_PROMOTION_TRANSACTION_ID_INVALID")
     root = _site_root(site_root)
-    active_root = root.joinpath(*ACTIVE_ROOT_RELATIVE.parts)
     transaction_root = root.joinpath(*TRANSACTION_ROOT_RELATIVE.parts)
     with _lock(transaction_root):
         transaction = transaction_root / transaction_id
         journal = _journal(transaction)
-        counterpart = transaction / COUNTERPART_NAME
-        active_digest = _tree_digest(active_root)
-        counterpart_digest = _tree_digest(counterpart)
-        old_digest = journal["old_tree_sha256"]
-        new_digest = journal["new_tree_sha256"]
-        phase = journal["phase"]
-        if phase == PHASE_COMMITTED:
-            if active_digest != new_digest or counterpart_digest != old_digest:
-                raise _fail("DEMO2_PROMOTION_RECOVERY_DIVERGED")
-            _validate_tree(root, active_root)
-            status = "COMMITTED"
-        elif phase == PHASE_ROLLED_BACK:
-            if active_digest != old_digest or counterpart_digest != new_digest:
-                raise _fail("DEMO2_PROMOTION_RECOVERY_DIVERGED")
-            _validate_tree(root, active_root)
-            status = "ROLLED_BACK"
-        elif active_digest == old_digest and counterpart_digest == new_digest:
-            _set_phase(transaction, journal, PHASE_ROLLED_BACK)
-            _validate_tree(root, active_root)
-            status = "ROLLED_BACK"
-        elif active_digest == new_digest and counterpart_digest == old_digest:
-            _rename_exchange(active_root, counterpart)
-            _fsync_directory(active_root.parent)
-            _fsync_directory(transaction)
-            if _tree_digest(active_root) != old_digest:
-                raise _fail("DEMO2_PROMOTION_RECOVERY_DIVERGED")
-            _set_phase(transaction, journal, PHASE_ROLLED_BACK)
-            _validate_tree(root, active_root)
-            status = "ROLLED_BACK"
-        else:
+        return _recover_locked(root, transaction, journal)
+
+
+def _recover_locked(root: Path, transaction: Path, journal: dict[str, Any]) -> dict[str, object]:
+    active_root = root.joinpath(*ACTIVE_ROOT_RELATIVE.parts)
+    counterpart = transaction / COUNTERPART_NAME
+    active_digest = _tree_digest(active_root)
+    counterpart_digest = _tree_digest(counterpart)
+    old_digest = journal["old_tree_sha256"]
+    new_digest = journal["new_tree_sha256"]
+    phase = journal["phase"]
+    committed = phase == PHASE_COMMITTED
+    desired = (new_digest, old_digest) if committed else (old_digest, new_digest)
+    actual = (active_digest, counterpart_digest)
+    terminal = phase in (PHASE_COMMITTED, PHASE_ROLLED_BACK)
+    if actual != desired and (terminal or actual != desired[::-1]):
+        raise _fail("DEMO2_PROMOTION_RECOVERY_DIVERGED")
+    image = _thumbnail_recovery_bytes(root, transaction, journal, committed=committed)
+    if actual != desired:
+        _rename_exchange(active_root, counterpart)
+        _fsync_directory(active_root.parent)
+        _fsync_directory(transaction)
+        if (_tree_digest(active_root), _tree_digest(counterpart)) != desired:
             raise _fail("DEMO2_PROMOTION_RECOVERY_DIVERGED")
-        return {"status": status, "transaction_id": transaction_id}
+    if image is not None:
+        _publish_restart_thumbnail(root, transaction, image)
+    _validate_tree(root, active_root)
+    if not terminal:
+        _set_phase(transaction, journal, PHASE_ROLLED_BACK)
+    status = "COMMITTED" if committed else "ROLLED_BACK"
+    return {"status": status, "transaction_id": transaction.name}
+
 
 
 def _parser() -> argparse.ArgumentParser:

@@ -20,6 +20,9 @@ from statistics import median
 from typing import Iterable, Mapping
 from zoneinfo import ZoneInfo
 
+import four_card_rotation as card_rotation
+import retaining_wall_restart_data as restart_data
+
 from demo2_clock_revision import (
     DELIVERY_REVISION as CLOCK_DELIVERY_REVISION,
     SOURCE_CLOCK_REVISION,
@@ -103,6 +106,10 @@ _PATTERN_CLOCK_COUNT_KEYS = {"recognized_daylight_saving_steps", "non_dst_backwa
 PROCESSED_PATCH = "processed-signal-payload-patch.json"
 PROCESSED_PATCH_ROLE = "processed_signal_payload_patch"
 PROCESSED_TARGET = "retaining-wall-sensor-processed-v2.html"
+RESTART_READY_ROLES = {
+    restart_data.TARGET: "restart_series_data",
+    card_rotation.RESTART_THUMBNAIL.name: "restart_thumbnail",
+}
 PROCESSED_LOGICAL_ASSET_ID = "retaining-wall-sensor-processed-v2"
 PROCESSED_PROTOCOL_VERSION = 1
 PROCESSED_BASE_PAYLOAD_SHA256 = (
@@ -3710,8 +3717,15 @@ def _ready_updates(
                 for name in PATTERN_TARGETS
             ):
                 raise RefreshError("REFRESH_PATTERN_ROLE_INVALID")
+        if card_rotation.RESTART_THUMBNAIL.name in inventory.files and restart_data.TARGET not in inventory.files:
+            raise RefreshError("REFRESH_RESTART_THUMBNAIL_WITHOUT_SERIES")
         for relative, entry in inventory.files.items():
-            if PurePosixPath(relative).suffix.lower() in {".html", ".htm"}:
+            companion = relative in RESTART_READY_ROLES
+            if (companion or entry.role in RESTART_READY_ROLES.values()) and (
+                RESTART_READY_ROLES.get(relative) != entry.role
+            ):
+                raise RefreshError("REFRESH_RESTART_READY_ROLE_INVALID")
+            if companion or PurePosixPath(relative).suffix.lower() in {".html", ".htm"}:
                 if relative in found:
                     raise RefreshError("REFRESH_READY_CANDIDATE_AMBIGUOUS")
                 found[relative] = entry.payload
@@ -3724,7 +3738,59 @@ def _ready_updates(
 
 def ready_payloads(roots: Iterable[Path]) -> dict[str, bytes]:
     found, _ = _ready_updates(roots)
-    return found
+    return {path: data for path, data in found.items() if path not in RESTART_READY_ROLES}
+
+
+def _stage_restart(active_root: Path, candidates: Mapping[str, bytes],
+                   staged: dict[PurePosixPath, bytes]) -> None:
+    """Check optional READY series/thumbnail against the data actually going into this staging tree."""
+    thumbnail_path = card_rotation.RESTART_THUMBNAIL
+    candidate = candidates.get(restart_data.TARGET)
+    thumbnail = candidates.get(thumbnail_path.name)
+    if candidate is None:
+        return
+
+    js_path = FIGURES / restart_data.TARGET
+    master_path = FIGURES / PROCESSED_TARGET
+    raw_path = FIGURES / "retaining-wall-sensor-source-values.html"
+    weather_path = FIGURES / "weather/legacy/meteo_temperature.html"
+
+    def effective(path: PurePosixPath) -> bytes:
+        return staged[path] if path in staged else (active_root / path).read_bytes()
+
+    try:
+        current = (active_root / js_path).read_bytes()
+        weather = ((active_root / weather_path).read_bytes(), staged[weather_path]) if weather_path in staged else None
+        restart_data.transition(current, candidate, weather=weather)
+        series = restart_data.read(candidate)
+        restart_data.match_sensor(series, effective(raw_path))
+        master = effective(master_path)
+        if thumbnail is not None and processed_template_sha256(master) != PROCESSED_CURRENT_TEMPLATE_SHA256:
+            raise RefreshError("REFRESH_RESTART_PROCESSED_TEMPLATE_DIVERGED")
+        if series is not None:
+            _, _, _, review = _processed_document(master)
+            if series["source"]["sensor_snapshot_sha256"] != review["sensor_snapshot_sha256"]:
+                raise RefreshError("REFRESH_RESTART_PROCESSED_SNAPSHOT_DIVERGED")
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise RefreshError("REFRESH_RESTART_READY_SERIES_INVALID") from error
+    if current != candidate and thumbnail is None:
+        raise RefreshError("REFRESH_RESTART_THUMBNAIL_REQUIRED : fournir retaining-wall-processed.webp "
+                           "(rôle restart_thumbnail, WEBP 800 × 500) avec la nouvelle série.")
+    if thumbnail is not None:
+        try:
+            previous_thumbnail = (active_root / thumbnail_path).read_bytes()
+            card_rotation.validate_thumbnail(previous_thumbnail)
+            card_rotation.validate_thumbnail(thumbnail)
+            if previous_thumbnail == thumbnail and not restart_data.thumbnail_reusable(
+                    (active_root / master_path).read_bytes(), current, master, candidate, thumbnail):
+                raise RefreshError("REFRESH_RESTART_THUMBNAIL_STALE")
+        except restart_data.ThumbnailVerificationRequired as error:
+            raise RefreshError(f"REFRESH_RESTART_THUMBNAIL_RENDER_REQUIRED : {error}") from error
+        except (OSError, ValueError) as error:
+            raise RefreshError("REFRESH_RESTART_READY_THUMBNAIL_INVALID") from error
+        staged[thumbnail_path] = thumbnail
+        staged[master_path] = master
+    staged[js_path] = candidate
 
 
 def build_staging(active_root: Path, ready_roots: Iterable[Path], *, manual: Mapping[str, bytes] | None = None) -> dict[PurePosixPath, bytes]:
@@ -3773,6 +3839,7 @@ def build_staging(active_root: Path, ready_roots: Iterable[Path], *, manual: Map
         target_relative = FIGURES / relative
         target = active_root.joinpath(*target_relative.parts)
         staged[target_relative] = refresh_manual(target.read_bytes(), payload)
+    _stage_restart(active_root, candidates, staged)
     return staged
 
 
@@ -3786,7 +3853,11 @@ def apply_staging(staged: Mapping[PurePosixPath, bytes], staging_root: Path) -> 
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(epilog=(
+        "Une mise à jour explicite de la série du comparateur fournit retaining-wall-restart.js "
+        "(rôle restart_series_data) et, si elle change, retaining-wall-processed.webp "
+        "(rôle restart_thumbnail ; WEBP 800 × 500 dans le même READY)."
+    ))
     parser.add_argument("--ready-root", action="append", type=Path, required=True)
     parser.add_argument("--staging", type=Path, required=True)
     args = parser.parse_args()

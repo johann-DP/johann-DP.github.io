@@ -185,6 +185,48 @@ def transition(current, candidate, *, weather=None):
                      and previous[5] == old_temp and following[5] == new_temp)
     return candidate
 
+
+class ThumbnailVerificationRequired(RuntimeError):
+    """The candidate needs a new, independent offline rendering on r9."""
+
+
+def _render_thumbnail(master, series):
+    # The standalone site and its ordinary validation do not require the producer's browser.
+    try:
+        from dp_structural_monitoring.demo2_master_thumbnail import render_wall_thumbnail
+        return render_wall_thumbnail(master, series)
+    except (ImportError, OSError, RuntimeError, ValueError) as error:
+        raise ThumbnailVerificationRequired(
+            "Le contrôle de cette vignette exige son rendu hors ligne sur r9 avec le moteur de publication."
+        ) from error
+
+
+def _sequence_inputs(series):
+    """Inputs of default view B alone; thermal normalization and export identities belong elsewhere."""
+    if series is None:
+        return None
+    cover = series["coverage"]
+    return (series["boundary"], series["anchors"], cover["raw_last_local"],
+            cover["raw_last_measured_mm"], cover["last_complete_day"],
+            [row[:5] for row in series["rows"]])
+
+
+def thumbnail_reusable(old_master, old_data, master, data, thumbnail):
+    """An unchanged WebP must still be the rendering of the two exact published sources."""
+    if old_master == master and old_data == data:
+        return True
+    previous, candidate = read(old_data), read(data)
+    old_minute = previous["coverage"]["raw_last_local"][:16] if previous else None
+    new_minute = candidate["coverage"]["raw_last_local"][:16] if candidate else None
+    if old_minute != new_minute:
+        return False  # The last reading's minute is printed on the plot itself.
+    if old_master == master and _sequence_inputs(previous) == _sequence_inputs(candidate):
+        return True
+    # Subpixel movements and changes to other master views can be pixel-identical.
+    # Re-render the candidate rather than treating a claimed digest as proof of that identity.
+    return _render_thumbnail(master, data) == thumbnail
+
+
 def match_sensor(series, raw_html):
     """The independently published raw figure must identify exactly the same acquisition."""
     match = re.search(rb"const FIGURE_METADATA\s*=\s*(\{[^\n]*?\});", raw_html)

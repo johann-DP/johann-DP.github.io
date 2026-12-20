@@ -3,6 +3,7 @@ import json
 import re
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,6 +20,21 @@ class Stage3FourCardRotationTests(unittest.TestCase):
             self.assertNotIn(rules.M12 / "assets" / name, rules.ROTATING)
         self.assertNotIn(rules.M12 / "assets/m12.css", rules.ROTATING)
         self.assertNotIn(Path("demonstrations/fissures.html"), rules.ROTATING)
+
+    def test_only_the_processed_thumbnail_has_a_rotating_step2_fingerprint(self):
+        path = rules.RESTART_THUMBNAIL
+        sibling = path.with_name("retaining-wall-source-values.webp")
+        with tempfile.TemporaryDirectory() as directory:
+            copy = Path(directory) / "preview.webp"
+            copy.write_bytes((ROOT / path).read_bytes())
+            before = site._inventory(copy, str(path))
+            sibling_before = site._inventory(copy, str(sibling))
+            copy.write_bytes((ROOT / sibling).read_bytes())
+            self.assertEqual(site._inventory(copy, str(path)), before)
+            self.assertNotEqual(site._inventory(copy, str(sibling)), sibling_before)
+            copy.write_bytes(b"invalid")
+            with self.assertRaisesRegex(site.NerivaneSiteStateError,"COMPARATOR_THUMBNAIL_INVALID"):
+                site._inventory(copy, str(path))
 
     def measurement_span(self, name, content):
         # Locate the approved field by its stable label. A value may occur in multiple slots.

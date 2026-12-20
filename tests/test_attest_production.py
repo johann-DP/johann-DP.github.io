@@ -209,6 +209,14 @@ class ProductionAttestationTests(unittest.TestCase):
                     timeout_seconds=2,
                 )
 
+    def test_remote_comparator_thumbnail_must_match_the_release_bytes(self):
+        thumbnail = production.THUMBNAIL_ROOT / "retaining-wall-processed.webp"
+        remote = self.remote / thumbnail
+        remote.write_bytes(remote.read_bytes() + b"mismatch")
+        with serve(self.remote) as base_url, redirect_stdout(StringIO()):
+            with self.assertRaisesRegex(production.AttestationError, r"retaining-wall-processed\.webp non attesté"):
+                production.attest(self.expected, base_url, timeout_seconds=2)
+
     def test_rejects_remote_m12_data_divergence_explicitly(self) -> None:
         relative = Path("assets/analyses/demo-2/m12/data/forecast.json")
         (self.remote / relative).write_bytes(b"divergent")
