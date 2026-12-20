@@ -1099,7 +1099,9 @@ noscript { display: block; margin-top: 12px; color: var(--red); }
     let maximum = Math.max.apply(null, rows.map(function (row) { return Number(row[GH.x]); }));
     if (RESTART && (isGlobal() || originNumber()===RESTART.boundary.new_origin)) {
       maximum=Math.max(maximum,parseNaiveTime(RESTART.coverage.raw_last_local));
-      maximum+=Math.min((maximum-minimum)*.012,8*HOUR);
+      const panelWidth = app.getBoundingClientRect().width;
+      const usableWidth = Math.max(175,panelWidth - (window.innerWidth<560 ? 115 : 170));
+      maximum += (maximum-minimum)*12/usableWidth;
     }
     if (maximum - minimum < 6 * HOUR) {
       const center = (minimum + maximum) / 2; return [center - 6*HOUR, center + 6*HOUR];
@@ -1365,6 +1367,15 @@ noscript { display: block; margin-top: 12px; color: var(--red); }
     return {traces:traces,markers:markers,values:yValues,normalizableCount:rows.filter(function(row){return Boolean(row[T.allowed]);}).length};
   }
 
+  function latestTimeLabel(range) {
+    if (!RESTART || (!isGlobal() && originNumber()!==RESTART.boundary.new_origin)) return [];
+    const stamp=RESTART.coverage.raw_last_local, last=parseNaiveTime(stamp);
+    if(last<range[0] || last>range[1]) return [];
+    return [{xref:"paper",yref:"paper",x:1,y:1,xanchor:"right",yanchor:"bottom",yshift:6,
+      text:"Dernière lecture · <b>"+sourceDateShort(stamp)+" à "+stamp.slice(11,16).replace(":"," h ")+"</b>",
+      showarrow:false,font:{color:COLORS.deep,size:window.innerWidth<560?11:12}}];
+  }
+
   function baseLayout(rangeX, rangeY, markers, thermal) {
     const mobile=window.innerWidth<560; const ticks=sourceTicks(rangeX[0],rangeX[1]);
     const yTitle = thermal
@@ -1372,7 +1383,8 @@ noscript { display: block; margin-top: 12px; color: var(--red); }
       : (isGlobal()
         ? (state.aligned ? "Mesure + offset graphique Oₛ (mm)" : "Mesure brute convertie (mm)")
         : "Écart à la médiane de la séquence (mm)");
-    return {autosize:true,margin:mobile?{l:55,r:thermal?46:9,t:17,b:62}:{l:83,r:thermal?72:24,t:17,b:68},paper_bgcolor:COLORS.white,plot_bgcolor:COLORS.plot,font:{color:COLORS.title,family:'ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',size:mobile?10:12},hoverlabel:{bgcolor:COLORS.white,bordercolor:"#aebfd0",font:{color:COLORS.ink,size:mobile?10:12},align:"left"},dragmode:"zoom",hovermode:"closest",shapes:boundaryShapes(markers),xaxis:{type:"linear",range:rangeX,title:{text:mobile?"Heure source":"Date et heure source du comparateur",standoff:12},tickmode:"array",tickvals:ticks.tickvals,ticktext:ticks.ticktext,gridcolor:COLORS.white,zeroline:false,fixedrange:false,rangeslider:{visible:false}},yaxis:{range:rangeY,title:{text:yTitle,standoff:mobile?4:13},gridcolor:COLORS.white,zerolinecolor:"#b8c8d8",fixedrange:false},yaxis2:{title:{text:"Composante (mm)",font:{color:COLORS.orange}},tickfont:{color:COLORS.orange},overlaying:"y",side:"right",showgrid:false,zeroline:false,visible:Boolean(thermal&&state.component)},showlegend:false,uirevision:state.view+"-"+state.origin+"-"+(state.aligned?"aligned":"raw")+"-"+(state.fullY?"full":"robust")+"-"+state.zoomRevision};
+    const annotations=latestTimeLabel(rangeX), top=annotations.length?34:17;
+    return {autosize:true,annotations:annotations,margin:mobile?{l:55,r:thermal?46:9,t:top,b:62}:{l:83,r:thermal?72:24,t:top,b:68},paper_bgcolor:COLORS.white,plot_bgcolor:COLORS.plot,font:{color:COLORS.title,family:'ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',size:mobile?10:12},hoverlabel:{bgcolor:COLORS.white,bordercolor:"#aebfd0",font:{color:COLORS.ink,size:mobile?10:12},align:"left"},dragmode:"zoom",hovermode:"closest",shapes:boundaryShapes(markers),xaxis:{type:"linear",range:rangeX,title:{text:mobile?"Heure source":"Date et heure source du comparateur",standoff:12},tickmode:"array",tickvals:ticks.tickvals,ticktext:ticks.ticktext,gridcolor:COLORS.white,zeroline:false,fixedrange:false,rangeslider:{visible:false}},yaxis:{range:rangeY,title:{text:yTitle,standoff:mobile?4:13},gridcolor:COLORS.white,zerolinecolor:"#b8c8d8",fixedrange:false},yaxis2:{title:{text:"Composante (mm)",font:{color:COLORS.orange}},tickfont:{color:COLORS.orange},overlaying:"y",side:"right",showgrid:false,zeroline:false,visible:Boolean(thermal&&state.component)},showlegend:false,uirevision:state.view+"-"+state.origin+"-"+(state.aligned?"aligned":"raw")+"-"+(state.fullY?"full":"robust")+"-"+state.zoomRevision};
   }
 
   function renderOverview() {
@@ -1448,7 +1460,8 @@ noscript { display: block; margin-top: 12px; color: var(--red); }
     const vals=valuesInWindow(plot.data,xr); const clipped=vals.filter(v=>v<yr[0]||v>yr[1]).length;
     const prefix=state.view==='thermal'?'thermal':'sequence';
     const node=document.getElementById(prefix+'-range-note');
-    node.textContent="Période visible : "+sourceDateTimeShort(formatCoordinateIso(xr[0]))+" → "+sourceDateTimeShort(formatCoordinateIso(xr[1]))+". "+(clipped?fr(clipped)+" valeurs des tracés sont hors du cadre vertical ; aucune n’est supprimée.":"Toutes les valeurs des tracés visibles sont dans le cadre vertical.");
+    const lastVisible=latestTimeLabel(xr).length ? parseNaiveTime(RESTART.coverage.raw_last_local) : xr[1];
+    node.textContent="Période visible : "+sourceDateTimeShort(formatCoordinateIso(xr[0]))+" → "+sourceDateTimeShort(formatCoordinateIso(lastVisible))+". "+(clipped?fr(clipped)+" valeurs des tracés sont hors du cadre vertical ; aucune n’est supprimée.":"Toutes les valeurs des tracés visibles sont dans le cadre vertical.");
     rangeButton.hidden=!state.fullY&&clipped===0;
     rangeButton.textContent=state.fullY?"Axe vertical : cadrage central":"Axe vertical : inclure "+fr(clipped)+" valeurs hors cadre";
   }
@@ -1462,7 +1475,8 @@ noscript { display: block; margin-top: 12px; color: var(--red); }
       const xr=plot._fullLayout.xaxis.range.slice(),yr=plot._fullLayout.yaxis.range.slice();
       reviewZoom.set(reviewKey(),{x:xr,y:yr});
       const ticks=sourceTicks(xr[0],xr[1]);plot.__reviewTicks=true;
-      Plotly.relayout(plot,{'xaxis.tickvals':ticks.tickvals,'xaxis.ticktext':ticks.ticktext}).then(function(){plot.__reviewTicks=false;updateRangeNote(plot);updateVisibleDiagnostic(xr);});
+      const annotations=latestTimeLabel(xr);
+      Plotly.relayout(plot,{'xaxis.tickvals':ticks.tickvals,'xaxis.ticktext':ticks.ticktext,annotations:annotations,'margin.t':annotations.length?34:17}).then(function(){plot.__reviewTicks=false;updateRangeNote(plot);updateVisibleDiagnostic(xr);});
     });
   }
   function updateVisibleDiagnostic(xr){

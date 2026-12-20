@@ -70,6 +70,20 @@ class RestartBrowserTest(unittest.IsolatedAsyncioTestCase):
             await call("Emulation.setDeviceMetricsOverride", dict(width=width,height=height,deviceScaleFactor=1,mobile=width<500))
             await call("Page.navigate", dict(url=FIGURE.as_uri()))
             await ready("sequence", "all")
+            async def check_timestamp_label(plot_id):
+                info=await js(f"""(() => {{
+                  const p=document.getElementById("{plot_id}"), annotation=p.querySelector(".annotation-text");
+                  const rect=annotation.getBoundingClientRect(), box=p.getBoundingClientRect(), layout=p._fullLayout;
+                  const marker=p.data.find(t=>t.name==="Dernière lecture du capteur").x[0], axis=layout.xaxis;
+                  return {{label:annotation.textContent, fits:rect.left>=box.left && rect.right<=box.right && rect.top>=box.top,
+                    above:rect.bottom<=box.top+layout._size.t, padding:axis._length-axis.l2p(marker)}};
+                }})()""")
+                stamp=await js("retainingWallRestart.coverage.raw_last_local")
+                day,month,year=stamp[8:10],stamp[5:7],stamp[:4]
+                self.assertIn(f"{day}/{month}/{year} à {stamp[11:13]} h {stamp[14:16]}",info["label"])
+                self.assertTrue(info["fits"] and info["above"],info)
+                self.assertGreaterEqual(info["padding"],7,info)
+            await check_timestamp_label("sequence-plot")
             result = await js("""(() => {
               const data=window.retainingWallRestart, c=data.coverage, origin=data.boundary.new_origin;
               const plot=document.getElementById("sequence-plot"), trace=plot.data.find(t=>t.name==="Dernière lecture du capteur");
@@ -93,11 +107,19 @@ class RestartBrowserTest(unittest.IsolatedAsyncioTestCase):
             self.assertIn(result["lastComplete"],result["daily"])
             if result["day"] > result["lastComplete"]:
                 self.assertIn(result["day"],result["partial"])
+            await js("""(() => {const p=document.getElementById('sequence-plot'),[a,b]=p._fullLayout.xaxis.range;
+                      Plotly.relayout(p,{'xaxis.range':[a,a+(b-a)*.5]}); return true;})()""")
+            for _ in range(50):
+                if not await js('!!document.querySelector("#sequence-plot .annotation-text")'):
+                    break
+                await asyncio.sleep(.05)
+            self.assertFalse(await js('!!document.querySelector("#sequence-plot .annotation-text")'))
             await js('document.getElementById("tab-overview").click()')
             await ready("overview","all")
             self.assertTrue(await js(f'!!document.querySelector("#sequence-list [data-origin=\'{result["native"]}\']")'))
             await js('document.getElementById("tab-thermal").click()')
             await ready("thermal","all")
+            await check_timestamp_label("thermal-plot")
             if result["day"] > result["lastComplete"]:
                 self.assertTrue(await js('document.getElementById("thermal-plot").data.find(t=>t.name==="Mesure quotidienne partielle").customdata.some(r=>r[0]===retainingWallRestart.coverage.raw_last_local.slice(0,10))'))
             await js('document.getElementById("latest-origin").click()')
