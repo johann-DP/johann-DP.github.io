@@ -152,6 +152,7 @@ PROMOTION_TARGETS: Mapping[str, Mapping[str, tuple[str, str, str]]] = {
 # crack/joint masters.
 
 PREPARED_OUTPUT_STRATEGIES: Mapping[str, str] = {
+    active_validator.RESTART_TARGET: "restart-series",
     "fissure-recente-meme-format.html": "manual",
     "joint-dilatation-rendu-site.html": "manual",
     "retaining-wall-extrema-hours.html": "pattern",
@@ -515,10 +516,15 @@ def merge_data_only(current: bytes, candidate: bytes, strategy: str) -> bytes:
     return payload
 
 
-def _merge_prepared_output(current: bytes, prepared: bytes, strategy: str) -> bytes:
+def _merge_prepared_output(current: bytes, prepared: bytes, strategy: str, *, weather=None) -> bytes:
     """Re-prove a prepared live output against the current visual master."""
     if type(prepared) is not bytes or not prepared:
         raise _fail("DEMO2_PROMOTION_PREPARED_PAYLOAD_INVALID")
+    if strategy == "restart-series":
+        try:
+            return active_validator.restart_data.transition(current, prepared, weather=weather)
+        except (ValueError, KeyError, TypeError, live_refresh.RefreshError) as error:
+            raise _fail("DEMO2_PROMOTION_RESTART_INVALID") from error
     if not prepared.lower().startswith(b"<!doctype html>"):
         raise _fail("DEMO2_PROMOTION_HTML_INVALID")
     if strategy == "manual":
@@ -634,10 +640,13 @@ def _collect_prepared_outputs(
     for target, payload in normalized.items():
         if target in pattern_targets:
             continue
+        weather_target = "weather/legacy/meteo_temperature.html"
+        weather = None
+        if target == active_validator.RESTART_TARGET and weather_target in normalized:
+            weather = (_read_regular(active_root / weather_target), normalized[weather_target])
         prepared[target] = _merge_prepared_output(
-            _read_regular(active_root / target),
-            payload,
-            PREPARED_OUTPUT_STRATEGIES[target],
+            _read_regular(active_root / target), payload, PREPARED_OUTPUT_STRATEGIES[target],
+            weather=weather,
         )
     return prepared
 
@@ -1060,7 +1069,7 @@ def _journal(transaction: Path) -> dict[str, Any]:
         or not value["targets"]
         or any(
             not isinstance(target, str)
-            or target not in active_validator.HTML_MASTER_PATHS
+            or target not in active_validator.HTML_MASTER_PATHS | {active_validator.RESTART_TARGET}
             for target in value["targets"]
         )
     ):

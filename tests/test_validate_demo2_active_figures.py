@@ -36,6 +36,7 @@ def build_active_site(root: Path) -> None:
         Path(__file__).resolve().parents[1]
         / "assets/figures/demo-2/retaining-wall-sensor-processed-v2.html"
     ).read_bytes()
+    root_payloads[validator.RESTART_TARGET] = validator.restart_data.SKELETON
     root_payloads["01-historical-crack-analysis-compacted-v2.png"] = b"png"
     root_payloads["diagrams/structural-monitoring-layout.svg"] = b"<svg/>"
     root_payloads["retaining-wall-sensor-source-values.html"] = _html(

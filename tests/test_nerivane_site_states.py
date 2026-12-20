@@ -27,6 +27,8 @@ from tests.test_import_nerivane_v2_release import (  # noqa: E402
 
 def _demo2_html(relative: str) -> bytes:
     strategy = states.DEMO2_ROTATING_STRATEGIES.get(relative)
+    if strategy == "restart-series":
+        return states.demo2_validator.restart_data.SKELETON
     if strategy == "pattern":
         return (
             Path(__file__).resolve().parents[1]

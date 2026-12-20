@@ -19,6 +19,9 @@ import sys
 from typing import Iterable, Mapping
 
 import refresh_demo2_live_data as live_refresh
+import retaining_wall_restart_data as restart_data
+
+RESTART_TARGET = restart_data.TARGET
 
 
 SITE_ROOT = Path(__file__).resolve().parents[1]
@@ -27,6 +30,7 @@ ENTRY_KEYS = {"path", "role", "sha256", "size_bytes"}
 SHA256_PATTERN = re.compile(r"[0-9a-f]{64}", re.ASCII)
 
 ROOT_ENTRIES: Mapping[str, str] = {
+    RESTART_TARGET: "restart_series_data",
     "01-historical-crack-analysis-compacted-v2.html": "responsive_html_master",
     "01-historical-crack-analysis-compacted-v2.png": "desktop_validation_reference",
     "building-geometry.html": "responsive_html_master",
@@ -371,14 +375,24 @@ def validate_active_figure_tree(
                 errors.append("figure traitée D2-CAP : gabarit divergent")
             required_processed_markers = (
                 b'<time id="processed-coverage-end"',
-                b'coverageEnd.textContent = sourceDateShort(P.metadata.coverage_end);',
-                b'coverageEnd.setAttribute("datetime", String(P.metadata.coverage_end)',
+                b'const lastTimestamp = RESTART ? RESTART.coverage.raw_last_local : P.metadata.coverage_end;',
+                b'coverageEnd.textContent = sourceDateShort(lastTimestamp)',
+                b'coverageEnd.setAttribute("datetime", String(lastTimestamp)',
             )
             for marker in required_processed_markers:
                 if marker not in processed:
                     errors.append(
                         "figure traitée D2-CAP : date de fin dynamique absente"
                     )
+
+    restart = _read_regular(figure_root / RESTART_TARGET, errors, RESTART_TARGET)
+    if restart is not None:
+        try:
+            series = restart_data.read(restart)
+            if sensor is not None:
+                restart_data.match_sensor(series, sensor)
+        except (ValueError, UnicodeError) as error:
+            errors.append(f"données de reprise du comparateur invalides : {error}")
 
     if require_maintenance:
         _maintenance(root, errors)

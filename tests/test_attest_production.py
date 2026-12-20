@@ -75,7 +75,7 @@ def write(path: Path, payload: bytes) -> dict[str, object]:
     }
 
 
-def build_tree(root: Path) -> None:
+def build_tree(root: Path, *, restart: bool = True) -> None:
     figure_root = root / "assets/figures/demo-2"
     manifests: dict[Path, list[dict[str, object]]] = {
         figure_root / "content-manifest.json": [],
@@ -92,6 +92,11 @@ def build_tree(root: Path) -> None:
             manifest_path = figure_root / "content-manifest.json"
             entry["path"] = relative
         manifests[manifest_path].append(entry)
+
+    if restart:
+        name = "retaining-wall-restart.js"
+        entry = write(figure_root / name, b"window.retainingWallRestart = null;\n")
+        manifests[figure_root / "content-manifest.json"].append({**entry, "role": "restart_series_data"})
 
     for manifest_path, entries in manifests.items():
         manifest_path.parent.mkdir(parents=True, exist_ok=True)
@@ -157,11 +162,11 @@ class ProductionAttestationTests(unittest.TestCase):
         with serve(self.remote) as base_url, redirect_stdout(StringIO()):
             observed = production.attest(self.expected, base_url, timeout_seconds=2)
 
-        self.assertEqual(len(observed), 91)
+        self.assertEqual(len(observed), 92)
         self.assertEqual(sum(item.category == "figure" for item in observed), 18)
         self.assertEqual(
             sum(item.category == "demo2_integration" for item in observed),
-            60,
+            61,
         )
         self.assertEqual(
             sum(item.category == "nerivane_integration" for item in observed),
@@ -321,7 +326,8 @@ class ProductionAttestationTests(unittest.TestCase):
     def test_rejects_a_local_manifest_without_eighteen_unique_masters(self) -> None:
         manifest = self.expected / "assets/figures/demo-2/content-manifest.json"
         document = json.loads(manifest.read_text(encoding="utf-8"))
-        document["files"].pop()
+        document["files"].pop(next(i for i, record in enumerate(document["files"])
+                                   if record["role"] == "responsive_html_master"))
         manifest.write_text(json.dumps(document), encoding="utf-8")
 
         with self.assertRaisesRegex(
@@ -503,7 +509,7 @@ class ProductionReceiptTests(unittest.TestCase):
 
     def test_current_cli_attests_an_old_checkout_whose_runner_has_no_receipt_options(self) -> None:
         historical = self.root / "historical"
-        build_tree(historical)
+        build_tree(historical, restart=False)
         legacy_script = historical / "scripts/attest_production.py"
         legacy_script.parent.mkdir()
         legacy_script.write_text(

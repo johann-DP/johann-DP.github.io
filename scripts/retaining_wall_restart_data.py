@@ -1,0 +1,197 @@
+"""Validate the public data-only assignment for the comparator since its new reference."""
+
+import json
+import math
+import re
+from datetime import datetime, timedelta, timezone
+from itertools import pairwise
+from statistics import median
+from zoneinfo import ZoneInfo
+
+TARGET = "retaining-wall-restart.js"
+PREFIX = b"window.retainingWallRestart = "
+COLUMNS = ["local", "utc", "origin", "measured_mm", "cycles", "temperature_c", "normalized_mm",
+           "status"]
+SKELETON = PREFIX + b"null;\n"
+ELIGIBLE = "ELIGIBLE_GLOBAL_HISTORICAL_ENVELOPE"
+REASONS = {ELIGIBLE, "NO_EXACT_OUTDOOR_TEMPERATURE", "OUTSIDE_DOCUMENTED_TEMPERATURE_DOMAIN",
+           "CLOCK_AMBIGUOUS_OR_NONEXISTENT", "LOW_CYCLE_SUPPORT"}
+
+
+def _require(condition):
+    if not condition:
+        raise ValueError("Invalid retaining-wall restart series")
+
+
+def _number(value):
+    return type(value) in (float, int) and math.isfinite(value)
+
+
+def _hour(text):
+    return datetime.strptime(text, "%Y-%m-%d %H:%M:%S")
+
+
+def _keys(value, names):
+    _require(isinstance(value, dict) and set(value) == set(names.split()))
+
+
+def read(data):
+    """Decoding and canonical re-encoding prohibit any additional JavaScript or duplicate key."""
+    if data == SKELETON:
+        return None
+    _require(data.startswith(PREFIX) and data.endswith(b";\n"))
+    obj = json.loads(data[len(PREFIX):-2])
+    encoded = json.dumps(obj, sort_keys=True, ensure_ascii=False, allow_nan=False,
+                         separators=(",", ":")).encode()
+    _require(data == PREFIX + encoded + b";\n")
+    try:
+        _validate(obj)
+    except (TypeError, KeyError, IndexError, AttributeError, OverflowError) as error:
+        raise ValueError("Invalid retaining-wall restart fields") from error
+    return obj
+
+
+def _validate(obj):
+    _keys(obj, "schema_version columns source coverage boundary thermal anchors rows")
+    _require(type(obj["schema_version"]) is int and obj["schema_version"] == 1
+             and obj["columns"] == COLUMNS and isinstance(obj["rows"], list))
+    source, boundary, thermal = obj["source"], obj["boundary"], obj["thermal"]
+    _keys(source, "sensor_generation_sha256 sensor_snapshot_sha256 weather_manifest_sha256 thermal_contract_sha256")
+    _require(all(re.fullmatch(r"[a-f0-9]{64}", s) for s in source.values()))
+    _keys(boundary, "source_timestamp previous_source_timestamp first_excluded_source_line "
+          "source_prefix_sha256 previous_origin new_origin")
+    _require(boundary == {
+        "source_timestamp": "2026-12-17T14:18:32.408022",
+        "previous_source_timestamp": "2026-12-17T14:19:23.345307",
+        "first_excluded_source_line": 3561936, "previous_origin": 36, "new_origin": 37,
+        "source_prefix_sha256": "8c3b14d75d28ad8ac82d5d71bdd5f2b9d5e033ff30a8e2c6d7ee88421da3c528",
+    })
+    _keys(thermal, "clock_hypothesis sensor_timezone temperature_source domain_source coefficient_mm_per_c "
+          "reference_temperature_c global_domain_min_c global_domain_max_c minimum_cycle_count")
+    _require(thermal["clock_hypothesis"] == "H_PARIS" and thermal["sensor_timezone"] == "Europe/Paris"
+             and thermal["temperature_source"] == "EXACT_UTC_HOUR_OUTDOOR_MEDIAN"
+             and thermal["domain_source"] == "GLOBAL_HISTORICAL_ENVELOPE_UNION"
+             and all(_number(thermal[key]) for key in ("coefficient_mm_per_c", "reference_temperature_c",
+                     "global_domain_min_c", "global_domain_max_c"))
+             and type(thermal["minimum_cycle_count"]) is int and thermal["minimum_cycle_count"] > 0)
+    coverage = obj["coverage"]
+    _keys(coverage, "raw_last_local raw_last_measured_mm last_closed_local last_normalized_local last_complete_day")
+    cutoff = datetime.fromisoformat(coverage["raw_last_local"])
+    _require(cutoff.tzinfo is None and _number(coverage["raw_last_measured_mm"]))
+    rows = obj["rows"]
+    by_day = {}
+    for row in rows:
+        local, utc, origin, observed, count, temp, normalized, status = row
+        hour = _hour(local)
+        _require(hour.minute == hour.second == 0 and hour <= cutoff
+                 and ((origin == 36 and "2026-12-17 11:00:00" < local < "2026-12-17 14:00:00")
+                      or (origin == 37 and local > "2026-12-17 14:00:00"))
+                 and _number(observed) and type(count) is int and count > 0
+                 and (utc is None or datetime.fromisoformat(utc).utcoffset().total_seconds() == 0)
+                 and (temp is None or _number(temp)) and status in REASONS)
+        if origin == 37 and utc is not None:
+            by_day.setdefault(hour.date(), set()).add(datetime.fromisoformat(utc))
+        if status == ELIGIBLE:
+            _require(utc is not None and count >= thermal["minimum_cycle_count"] and _number(temp)
+                     and thermal["global_domain_min_c"] <= temp <= thermal["global_domain_max_c"]
+                     and _number(normalized) and math.isclose(normalized, observed -
+                     thermal["coefficient_mm_per_c"] * (temp - thermal["reference_temperature_c"]),
+                     rel_tol=0, abs_tol=1e-8))
+        else:
+            _require(normalized is None)
+    _require(all(a[0] < b[0] for a, b in pairwise(rows)))
+    _require(coverage["last_closed_local"] == (rows[-1][0] if rows else None)
+             and coverage["last_normalized_local"] == next((r[0] for r in reversed(rows)
+                                                            if r[6] is not None), None))
+    zone = ZoneInfo(thermal["sensor_timezone"])
+    complete = []
+    for day, actual in by_day.items():
+        first = datetime.combine(day, datetime.min.time(), zone).astimezone(timezone.utc)
+        stop = datetime.combine(day + timedelta(days=1), datetime.min.time(), zone).astimezone(timezone.utc)
+        if actual == {first + timedelta(hours=h) for h in range((stop - first) // timedelta(hours=1))}:
+            complete.append(day.isoformat())
+    _require(coverage["last_complete_day"] == max(complete, default=None))
+    before = next((r for r in reversed(rows) if r[2] == 36), None)
+    after = next((r for r in rows if r[2] == 37), None)
+    a = obj["anchors"]
+    if before is None or after is None:
+        _require(a is None)
+    else:
+        _keys(a, "status previous_local previous_measured_mm previous_graphical_mm first_local "
+              "first_measured_mm graphical_offset_mm")
+        _require(a["status"] == "GRAPHICAL_ONLY" and a["previous_local"] == before[0]
+                 and a["first_local"] == after[0] and a["previous_measured_mm"] == before[3]
+                 and a["first_measured_mm"] == after[3] and _number(a["previous_graphical_mm"])
+                 and _number(a["graphical_offset_mm"]) and math.isclose(
+                     a["graphical_offset_mm"] + after[3], a["previous_graphical_mm"], abs_tol=1e-8))
+
+
+def _outdoor_records(html):
+    from refresh_demo2_live_data import _plotly_data_span
+
+    start, end = _plotly_data_span(html)
+    traces = [t for t in json.loads(html[start:end]) if t.get("name") == "Outdoor Temperature"]
+    _require(len(traces) == 1)
+    records = []
+    for stamp, value in zip(traces[0]["x"], traces[0]["y"], strict=True):
+        t = datetime.fromisoformat(stamp)
+        _require(t.utcoffset() == timedelta(hours=8) and (value is None or _number(value)))
+        records.append((t.astimezone(timezone.utc), value))
+    _require(records and all(a[0] <= b[0] for a, b in pairwise(records)))
+    return records
+
+
+def _open_weather_revision(old_html, new_html):
+    """Only newly acquired readings in the previous export's final UTC hour can revise it."""
+    old, new = _outdoor_records(old_html), _outdoor_records(new_html)
+    last = old[-1][0]
+    start = last.replace(minute=0, second=0, microsecond=0)
+    stop = start + timedelta(hours=1)
+    observed = [r for r in old if start <= r[0] < stop]
+    updated = [r for r in new if start <= r[0] < stop]
+    added = updated[len(observed):]
+    _require(updated[:len(observed)] == observed and any(_number(v) for _, v in added)
+             and all(t > last for t, _ in added))
+    return (start, median(v for _, v in observed if v is not None),
+            median(v for _, v in updated if v is not None))
+
+
+def transition(current, candidate, *, weather=None):
+    old, new = read(current), read(candidate)
+    if old is not None:
+        _require(new is not None and new["boundary"] == old["boundary"]
+                 and new["thermal"] == old["thermal"]
+                 and new["source"]["thermal_contract_sha256"] == old["source"]["thermal_contract_sha256"]
+                 and new["coverage"]["raw_last_local"] >= old["coverage"]["raw_last_local"]
+                 and len(new["rows"]) >= len(old["rows"]))
+        if old["source"] == new["source"]:
+            _require(old == new)
+        changed_weather = old["source"]["weather_manifest_sha256"] != new["source"]["weather_manifest_sha256"]
+        provisional = None
+        for previous, following in zip(old["rows"], new["rows"]):
+            _require(previous[:5] == following[:5])
+            if previous[5:] == following[5:]:
+                continue
+            _require(changed_weather)
+            if previous[5] is None:
+                # The weekly delivery can supply an exact temperature previously missing.
+                _require(following[5] is not None)
+                continue
+            _require(weather is not None and previous[1] is not None)
+            if provisional is None:
+                provisional = _open_weather_revision(*weather)
+            hour, old_temp, new_temp = provisional
+            _require(datetime.fromisoformat(previous[1]) == hour
+                     and previous[5] == old_temp and following[5] == new_temp)
+    return candidate
+
+def match_sensor(series, raw_html):
+    """The independently published raw figure must identify exactly the same acquisition."""
+    match = re.search(rb"const FIGURE_METADATA\s*=\s*(\{[^\n]*?\});", raw_html)
+    metadata = json.loads(match[1]) if match else {}
+    if series is None:
+        _require(metadata.get("source_counts", {}).get("physical_line_count", 0) < 3561936)
+        return
+    identity = metadata.get("source_identity", {})
+    _require(series["source"]["sensor_generation_sha256"] == identity.get("acquisition_generation_sha256")
+             and series["source"]["sensor_snapshot_sha256"] == identity.get("file_sha256"))
