@@ -2,6 +2,7 @@ import copy
 import hashlib
 import json
 import sys
+from datetime import datetime, timedelta, timezone
 import unittest
 from pathlib import Path
 
@@ -47,6 +48,67 @@ class RestartDataTests(unittest.TestCase):
             restart.match_sensor(None, self.raw)
         with self.assertRaises(ValueError):
             restart.transition(self.payload, earlier)
+
+    def test_next_export_completes_only_its_last_weather_hour_and_extends_the_sensor(self):
+        old = copy.deepcopy(self.obj)
+        old["rows"] = old["rows"][:8]
+        focal = old["rows"][-2]
+        stamp = datetime.fromisoformat(focal[1]).astimezone(timezone(timedelta(hours=8)))
+
+        def weather(records):
+            trace = {"name": "Outdoor Temperature",
+                     "x": [(stamp + timedelta(minutes=m)).isoformat() for m, _ in records],
+                     "y": [v for _, v in records]}
+            return b'Plotly.newPlot("weather", '+json.dumps([trace]).encode()+b', {});'
+
+        def set_temp(obj, row, temperature):
+            row[5] = temperature
+            row[6] = row[3] - obj["thermal"]["coefficient_mm_per_c"] * (
+                temperature - obj["thermal"]["reference_temperature_c"])
+            row[7] = restart.ELIGIBLE
+
+        def coverage(obj):
+            rows = obj["rows"]
+            obj["coverage"].update(last_closed_local=rows[-1][0], raw_last_local=rows[-1][0],
+                                   last_complete_day=None, last_normalized_local=next(
+                                       r[0] for r in reversed(rows) if r[6] is not None))
+
+        old["source"]["sensor_generation_sha256"] = "0"*64
+        old["source"]["weather_manifest_sha256"] = "1"*64
+        set_temp(old, focal, 8.)
+        old["rows"][-1][5:] = [None, None, "NO_EXACT_OUTDOOR_TEMPERATURE"]
+        coverage(old)
+        new = copy.deepcopy(old)
+        new["source"]["sensor_generation_sha256"] = "2"*64
+        new["source"]["weather_manifest_sha256"] = "3"*64
+        set_temp(new, new["rows"][-2], 9.)
+        set_temp(new, new["rows"][-1], 11.)
+        new["rows"].append(copy.deepcopy(self.obj["rows"][8]))
+        coverage(new)
+
+        before = weather([(1, 8.)])
+        after = weather([(1, 8.), (40, 10.), (61, 11.)])
+        original, candidate = wrap(old), wrap(new)
+        self.assertEqual(promotion._merge_prepared_output(
+            original, candidate, "restart-series", weather=(before, after)), candidate)
+        for previous_chart, next_chart in (
+            (before, weather([(1, 8.), (61, 11.)])),                # no added same-hour reading
+            (before, weather([(1, 12.), (40, 6.), (61, 11.)])),    # rewritten prior observation
+            (after, weather([(1, 8.), (40, 10.), (61, 11.), (77, 12.)])),  # hour already closed
+        ):
+            with self.assertRaises(promotion.Demo2PromotionError):
+                promotion._merge_prepared_output(original, candidate, "restart-series",
+                                                 weather=(previous_chart, next_chart))
+        for mutate in (
+            lambda v: v["source"].update(weather_manifest_sha256=old["source"]["weather_manifest_sha256"]),
+            lambda v: set_temp(v, v["rows"][-3], 12.),            # false new median
+            lambda v: set_temp(v, v["rows"][0], 12.),             # earlier hour
+            lambda v: v["rows"][-3].__setitem__(4, 101),          # sensor changed
+        ):
+            bad = copy.deepcopy(new)
+            mutate(bad)
+            with self.assertRaises(ValueError):
+                restart.transition(original, wrap(bad), weather=(before, after))
 
     def test_rejects_mixed_reference_rewritten_measures_extra_script_and_fictitious_normalisation(self):
         for mutator in (lambda x: x["rows"][2].__setitem__(0, "2026-12-17 14:00:00"),

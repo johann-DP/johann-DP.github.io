@@ -5,6 +5,7 @@ import math
 import re
 from datetime import datetime, timedelta, timezone
 from itertools import pairwise
+from statistics import median
 from zoneinfo import ZoneInfo
 
 TARGET = "retaining-wall-restart.js"
@@ -125,7 +126,37 @@ def _validate(obj):
                      a["graphical_offset_mm"] + after[3], a["previous_graphical_mm"], abs_tol=1e-8))
 
 
-def transition(current, candidate):
+def _outdoor_records(html):
+    from refresh_demo2_live_data import _plotly_data_span
+
+    start, end = _plotly_data_span(html)
+    traces = [t for t in json.loads(html[start:end]) if t.get("name") == "Outdoor Temperature"]
+    _require(len(traces) == 1)
+    records = []
+    for stamp, value in zip(traces[0]["x"], traces[0]["y"], strict=True):
+        t = datetime.fromisoformat(stamp)
+        _require(t.utcoffset() == timedelta(hours=8) and (value is None or _number(value)))
+        records.append((t.astimezone(timezone.utc), value))
+    _require(records and all(a[0] <= b[0] for a, b in pairwise(records)))
+    return records
+
+
+def _open_weather_revision(old_html, new_html):
+    """Only newly acquired readings in the previous export's final UTC hour can revise it."""
+    old, new = _outdoor_records(old_html), _outdoor_records(new_html)
+    last = old[-1][0]
+    start = last.replace(minute=0, second=0, microsecond=0)
+    stop = start + timedelta(hours=1)
+    observed = [r for r in old if start <= r[0] < stop]
+    updated = [r for r in new if start <= r[0] < stop]
+    added = updated[len(observed):]
+    _require(updated[:len(observed)] == observed and any(_number(v) for _, v in added)
+             and all(t > last for t, _ in added))
+    return (start, median(v for _, v in observed if v is not None),
+            median(v for _, v in updated if v is not None))
+
+
+def transition(current, candidate, *, weather=None):
     old, new = read(current), read(candidate)
     if old is not None:
         _require(new is not None and new["boundary"] == old["boundary"]
@@ -135,10 +166,23 @@ def transition(current, candidate):
                  and len(new["rows"]) >= len(old["rows"]))
         if old["source"] == new["source"]:
             _require(old == new)
+        changed_weather = old["source"]["weather_manifest_sha256"] != new["source"]["weather_manifest_sha256"]
+        provisional = None
         for previous, following in zip(old["rows"], new["rows"]):
-            # A new weather delivery may fill a missing exact temperature.
-            _require(previous[:5] == following[:5]
-                     and (previous == following or previous[5] is None))
+            _require(previous[:5] == following[:5])
+            if previous[5:] == following[5:]:
+                continue
+            _require(changed_weather)
+            if previous[5] is None:
+                # The weekly delivery can supply an exact temperature previously missing.
+                _require(following[5] is not None)
+                continue
+            _require(weather is not None and previous[1] is not None)
+            if provisional is None:
+                provisional = _open_weather_revision(*weather)
+            hour, old_temp, new_temp = provisional
+            _require(datetime.fromisoformat(previous[1]) == hour
+                     and previous[5] == old_temp and following[5] == new_temp)
     return candidate
 
 def match_sensor(series, raw_html):
