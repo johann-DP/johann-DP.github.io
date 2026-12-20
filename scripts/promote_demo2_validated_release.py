@@ -20,9 +20,11 @@ from pathlib import Path, PurePosixPath
 import re
 import shutil
 import stat
+import tempfile
 import sys
 from typing import Any, Iterable, Mapping, Sequence
 
+import four_card_rotation as card_rotation
 import import_demo2_validated_release as importer
 import refresh_demo2_live_data as live_refresh
 import validate_demo2_active_figures as active_validator
@@ -30,6 +32,7 @@ import refresh_demo2_stage3_data as stage3
 
 
 SITE_ROOT = Path(__file__).resolve().parents[1]
+RESTART_THUMBNAIL = card_rotation.RESTART_THUMBNAIL
 ACTIVE_ROOT_RELATIVE = PurePosixPath("assets/figures/demo-2")
 TRANSACTION_ROOT_RELATIVE = PurePosixPath(
     "assets/validated-releases/.demo2-promotions"
@@ -995,6 +998,55 @@ def promote_validated_releases(
     return result
 
 
+def _prepare_restart_thumbnail(root, thumbnails, prepared, identifiers):
+    if len(thumbnails) != 1 or not {
+        active_validator.RESTART_TARGET, "retaining-wall-sensor-processed-v2.html"
+    }.issubset(prepared):
+        raise _fail("DEMO2_PROMOTION_RESTART_THUMBNAIL_SOURCES_INCOMPLETE")
+    payload = thumbnails[0]
+    target = root / RESTART_THUMBNAIL
+    if target.resolve() != target:
+        raise _fail("DEMO2_PROMOTION_TARGET_INVALID")
+    previous = _read_regular(target)
+    try:
+        card_rotation.validate_thumbnail(previous)
+        card_rotation.validate_thumbnail(payload)
+    except ValueError as error:
+        raise _fail("DEMO2_PROMOTION_RESTART_THUMBNAIL_INVALID") from error
+    image_ids = [item for item in identifiers if item.startswith("restart-thumbnail:")]
+    if image_ids != ["restart-thumbnail:" + _sha256(payload)]:
+        raise _fail("DEMO2_PROMOTION_RESTART_THUMBNAIL_IDENTITY_INVALID")
+    if previous == payload:
+        series_name = active_validator.RESTART_TARGET
+        previous_series = _read_regular(root / ACTIVE_ROOT_RELATIVE / series_name)
+        if previous_series != prepared[series_name]:
+            def label(data):
+                series = active_validator.restart_data.read(data)
+                return series["coverage"]["raw_last_local"][:16] if series is not None else None
+            if label(previous_series) != label(prepared[series_name]):
+                raise _fail("DEMO2_PROMOTION_RESTART_THUMBNAIL_STALE")
+        return None
+    return payload
+
+
+def _publish_restart_thumbnail(root: Path, transaction_root: Path, payload: bytes) -> None:
+    target = root / RESTART_THUMBNAIL
+    with tempfile.NamedTemporaryFile(dir=transaction_root, delete=False) as handle:
+        temporary = Path(handle.name)
+        try:
+            handle.write(payload)
+            handle.flush()
+            os.fchmod(handle.fileno(), 0o644)
+            os.fsync(handle.fileno())
+            os.replace(temporary, target)
+            _fsync_directory(target.parent)
+            _fsync_directory(transaction_root)
+        finally:
+            temporary.unlink(missing_ok=True)
+    if _read_regular(target) != payload:
+        raise _fail("DEMO2_PROMOTION_POST_COMMIT_DIVERGED")
+
+
 def promote_prepared_outputs(
     outputs: Mapping[PurePosixPath | str, bytes],
     source_ids: Sequence[str],
@@ -1014,12 +1066,22 @@ def promote_prepared_outputs(
         _validate_tree(root, active_root)
         analyses = {PurePosixPath(path): payload for path, payload in outputs.items()
                     if PurePosixPath(path) in stage3.STAGE3_PATHS}
+        thumbnail_items = [(path, payload) for path, payload in outputs.items()
+                           if PurePosixPath(path) == RESTART_THUMBNAIL]
+        if any(str(path) != str(RESTART_THUMBNAIL) for path, _ in thumbnail_items):
+            raise _fail("DEMO2_PROMOTION_PREPARED_TARGET_INVALID")
+        thumbnails = [payload for _, payload in thumbnail_items]
         figures = {path: payload for path, payload in outputs.items()
-                   if PurePosixPath(path) not in stage3.STAGE3_PATHS}
+                   if PurePosixPath(path) not in stage3.STAGE3_PATHS and PurePosixPath(path) != RESTART_THUMBNAIL}
         # Prove both complete candidates before either local subtree is touched.
         if analyses:
             stage3.validate_stage3_outputs(root, analyses)
         prepared = _collect_prepared_outputs(active_root, figures) if figures else {}
+        restart = active_validator.RESTART_TARGET
+        if not thumbnails and (any(i.startswith("restart-thumbnail:") for i in identifiers)
+                               or (restart in prepared and prepared[restart] != _read_regular(active_root / restart))):
+            raise _fail("DEMO2_PROMOTION_RESTART_THUMBNAIL_REQUIRED")
+        thumbnail = _prepare_restart_thumbnail(root, thumbnails, prepared, identifiers) if thumbnails else None
         if not prepared and not analyses:
             raise _fail("DEMO2_PROMOTION_PREPARED_SET_INVALID")
         result = _promote_outputs_locked(
@@ -1031,6 +1093,10 @@ def promote_prepared_outputs(
             result["stage3"] = analysis_result
             if analysis_result["status"] == "PROMOTED":
                 result["status"] = "PROMOTED"
+        if thumbnail is not None:
+            _publish_restart_thumbnail(root, transaction_root, thumbnail)
+            result["updated_master_count"] += 1
+            result["status"] = "PROMOTED"
         return result
 
 

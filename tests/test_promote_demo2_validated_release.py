@@ -490,6 +490,60 @@ class Demo2PromotionTests(unittest.TestCase):
         self.assertNotIn("Candidat automatisé".encode(), merged)
         self.assertIn("Présentation validée".encode(), merged)
 
+    def test_restart_thumbnail_rotates_with_its_sources_and_retries_idempotently(self):
+        target = promoter.RESTART_THUMBNAIL
+        destination = self.site / target
+        destination.parent.mkdir(parents=True)
+        old_image = (ROOT / target).read_bytes()
+        destination.write_bytes(old_image)
+        # A second valid 800 × 500 image exercises a real WebP replacement.
+        neighbour = target.with_name("retaining-wall-source-values.webp")
+        new_image = (ROOT / neighbour).read_bytes()
+        (self.site / neighbour).write_bytes(new_image)
+        master = "retaining-wall-sensor-processed-v2.html"
+        restart = promoter.active_validator.RESTART_TARGET
+        raw = "retaining-wall-sensor-source-values.html"
+        # Old thumbnail and valid signed bytes still fail when the visible time moves.
+        new_series = (ROOT / promoter.ACTIVE_ROOT_RELATIVE / restart).read_bytes()
+        same_image_id = "restart-thumbnail:" + hashlib.sha256(old_image).hexdigest()
+        with self.assertRaisesRegex(promoter.Demo2PromotionError,"THUMBNAIL_STALE"):
+            promoter._prepare_restart_thumbnail(self.site,[old_image],
+                                                {master:(self.figure_root/master).read_bytes(),restart:new_series},
+                                                [same_image_id])
+        for name in (raw, restart):
+            set_active_payload(self.site, name, (ROOT / promoter.ACTIVE_ROOT_RELATIVE / name).read_bytes())
+        initial_figures = hashes(self.figure_root)
+        outputs = {master: (self.figure_root / master).read_bytes(),
+                   restart: (self.figure_root / restart).read_bytes(), TARGET: figure('[{"x":[7,8]}]')}
+        ids = ["tester:weekly", "restart-thumbnail:" + hashlib.sha256(new_image).hexdigest()]
+        def publish(payloads, identifiers=ids):
+            return promoter.promote_prepared_outputs(payloads, identifiers, site_root=self.site)
+        with self.assertRaisesRegex(promoter.Demo2PromotionError, "THUMBNAIL_REQUIRED"):
+            publish(outputs)
+        with self.assertRaisesRegex(promoter.Demo2PromotionError, "SOURCES_INCOMPLETE"):
+            publish({target: new_image})
+        with self.assertRaisesRegex(promoter.Demo2PromotionError, "IDENTITY_INVALID"):
+            publish({**outputs,target: new_image}, ["tester:weekly"])
+        for invalid in (new_image[:26]+b"xx"+new_image[28:], new_image+b"extra"):
+            with self.assertRaisesRegex(promoter.Demo2PromotionError, "THUMBNAIL_INVALID"):
+                publish({**outputs, target: invalid})
+        with self.assertRaisesRegex(promoter.Demo2PromotionError, "TARGET_FORBIDDEN"):
+            publish({**outputs, neighbour: old_image})
+        self.assertEqual(destination.read_bytes(), old_image)
+        self.assertEqual(hashes(self.figure_root), initial_figures)
+        # A crash after the figure exchange but before the atomic file rename is retryable.
+        with patch.object(promoter, "_publish_restart_thumbnail", side_effect=OSError("interruption")):
+            with self.assertRaisesRegex(OSError, "interruption"):
+                publish({**outputs, target: new_image})
+        self.assertEqual((self.figure_root / TARGET).read_bytes(), outputs[TARGET])
+        self.assertEqual(destination.read_bytes(), old_image)
+        retry = publish({**outputs, target: new_image})
+        self.assertEqual((retry["status"], retry["updated_master_count"]), ("PROMOTED", 1))
+        self.assertEqual(destination.read_bytes(), new_image)
+        self.assertEqual((self.site / neighbour).read_bytes(), new_image)
+        unchanged = publish({**outputs, target: new_image})
+        self.assertEqual((unchanged["status"], unchanged["updated_master_count"]), ("ALREADY_ACTIVE", 0))
+
     def test_promotes_prepared_processed_payload_without_template_change(self) -> None:
         target = "retaining-wall-sensor-processed-v2.html"
         active = (self.figure_root / target).read_bytes()

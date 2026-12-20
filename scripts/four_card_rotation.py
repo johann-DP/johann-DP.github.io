@@ -15,6 +15,7 @@ from datetime import date, datetime
 from pathlib import PurePosixPath
 
 M12 = PurePosixPath("assets/analyses/demo-2/m12")
+RESTART_THUMBNAIL = PurePosixPath("assets/img/demo-2-thumbnails/retaining-wall-processed.webp")
 THUMBS = {PurePosixPath("assets/img/demo-2-thumbnails") / (name + ".webp")
           for name in ("tested-factors", "recent-crack-forecasts", "pruning-follow-up", "wall-crack")}
 PAGES = {M12/"pages"/(name+".html") for name in ("factors", "forecast", "pruning", "wall-crack")}
@@ -295,16 +296,21 @@ def readable(v):
     v["provenance"]="__CURRENT_DESCRIPTION__"; v["limitations"][0]="__CURRENT_COUNTS__"
     return stage3.data_only_skeleton("factors",v)
 
+def validate_thumbnail(data):
+    """Single opaque 800 × 500 lossy WebP frame, without appended chunks."""
+    require(type(data) is bytes and 0 < len(data) <= 16_000_000)
+    require(len(data)>=30 and data[:4]==b"RIFF" and data[8:16]==b"WEBPVP8 "
+            and int.from_bytes(data[4:8],"little")==len(data)-8 and data[23:26]==b"\x9d\x01\x2a")
+    chunk=int.from_bytes(data[16:20],"little")
+    require(chunk + chunk%2 == len(data)-20 and (chunk%2==0 or data[-1]==0)
+            and struct.unpack("<HH",data[26:30])==(800,500) and not data[20]&1)
+
 def skeleton(path, data):
     require(0 < len(data) <= 16_000_000)
     if path in PAGES:
         validate_page(path.stem, data)
     elif path in THUMBS:
-        require(len(data)>=30 and data[:4]==b"RIFF" and data[8:16]==b"WEBPVP8 "
-                and int.from_bytes(data[4:8],"little")==len(data)-8 and data[23:26]==b"\x9d\x01\x2a")
-        chunk=int.from_bytes(data[16:20],"little")
-        require(chunk + chunk%2 == len(data)-20 and (chunk%2==0 or data[-1]==0)
-                and struct.unpack("<HH",data[26:30])==(800,500) and not data[20]&1)
+        validate_thumbnail(data)
     elif path in DATA:
         value=json_data(data)
         return factors_wall(value) if path.stem=="factors-wall" else readable(value)

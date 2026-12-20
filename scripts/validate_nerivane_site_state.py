@@ -175,7 +175,7 @@ DEFAULT_BASELINE: dict[str, Any] = {
     },
     "maintenance_catalogue_fragment_sha256": "24f984b4ce8bfe678b0dc175331337623fd9c9fae2cde36a900dcd78d69d90f1",
     "catalogue_outside_sha256": "8d834bb4acc87c82e835895f0f2b6a69a392f05fd6d324996ff9ecab8f24f8ca",
-    "protected_snapshot_sha256": "a5ab6cf417886a37ec156a6542044218af7ff1a2cad1a76f9a63869720a297c5",
+    "protected_snapshot_sha256": "bc532bfbecdaf813aa1a707fc2aba769b6a6671ddc5476bb60f2ab52744ab564",
     "demo2_rotating_skeletons": {
         "retaining-wall-restart.js": "a305c904bd268de00096250e247f0aa95980f562f969034b44cd299dbbce9dff",
         "fissure-recente-meme-format.html": "31adafb7971be8404356ed868992d6cd723a7543a2bd3777f4b6704e94dfcbbf",
@@ -360,6 +360,12 @@ def _inventory(path: Path, relative: str) -> dict[str, dict[str, object]]:
                     payload = stage3.data_only_skeleton(current.stem, payload)
                 except (stage3.Stage3DataError, KeyError, TypeError, ValueError) as error:
                     raise _fail("NERIVANE_STAGE3_DATA_INVALID") from error
+            elif PurePosixPath(current_relative) == four_cards.RESTART_THUMBNAIL:
+                try:
+                    four_cards.validate_thumbnail(payload)
+                except ValueError as error:
+                    raise _fail("NERIVANE_COMPARATOR_THUMBNAIL_INVALID") from error
+                payload = b"REVIEWED_COMPARATOR_THUMBNAIL_WEBP_800X500_V1"
             elif PurePosixPath(current_relative) in four_cards.ROTATING:
                 try:
                     payload = four_cards.skeleton(PurePosixPath(current_relative), payload)

@@ -36,7 +36,6 @@ VALIDATED_FIGURE_IDS = (
 )
 
 VALIDATED_THUMBNAIL_SHA256 = {
-    "retaining-wall-processed": "adc490fa9872bcbdf421a86219dfc6de60f175ccf82f8aa549a215643a533488",
     "building-geometry": "01f364967c3ad258dfa6b21daf32d369dfdaef00c0cc8714d5fc14f1612b5abe",
     "crack-history": "5d235eec95df9e7cda1b49b20c28d44b87e82d5044b0654203cc3af39d687201",
     "crack-recent": "ec19666bedab4075754dc8f56d53c975127cf734c3667f5bfcab873f2239975c",
