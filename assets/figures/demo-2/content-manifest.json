@@ -9,32 +9,32 @@
     {
       "path": "fissure-recente-meme-format.html",
       "role": "responsive_html_master",
-      "sha256": "8c38882e1e90a1b7fe3f745a5024f2a058865d304ed910549647e60c3ab52fd3",
-      "size_bytes": 69586
+      "sha256": "afa4b5a1c45aab00350c61fa0a326d1624a0fb48ea85150062b18e40c0d971da",
+      "size_bytes": 69966
     },
     {
       "path": "joint-dilatation-rendu-site.html",
       "role": "responsive_html_master",
-      "sha256": "045131689f764f773e07219aeb7e43ab3df21514367e74ffab76ae190e229421",
-      "size_bytes": 54983
+      "sha256": "2c5ac86045998682b605283289687542a6bd117129cfa4df4d99fd6b69173b4d",
+      "size_bytes": 55252
     },
     {
       "path": "retaining-wall-sensor-source-values.html",
       "role": "responsive_html_master",
-      "sha256": "a1e906c81b579531b2c425f74de5730a3608d441653b9b7d637d51280b35279f",
-      "size_bytes": 163192
+      "sha256": "36102477f216bfba5c291bd9db0f9583532c9aaebc5a1bddda1c4de36bd858c0",
+      "size_bytes": 161167
     },
     {
       "path": "retaining-wall-extrema-hours.html",
       "role": "responsive_html_master",
-      "sha256": "ec54a92bbf55fafd514034e74417216d6a4216c54c3f9c54fad44293cc355ede",
-      "size_bytes": 136301
+      "sha256": "bf827e13c28efbd5bcb30beaff1400ecbc5bad8195a07dcf0605be468aeaf9a8",
+      "size_bytes": 136829
     },
     {
       "path": "retaining-wall-median-day.html",
       "role": "responsive_html_master",
-      "sha256": "b1c3ba516de0c45ca29ee908e94e4047ba6290b84512c03f0b90388c43997b99",
-      "size_bytes": 50146
+      "sha256": "075b05813f031bd482c10f99d4258f7cf6b0067aa76e7ac932292ca1b62af07b",
+      "size_bytes": 50301
     },
     {
       "path": "building-geometry.html",
@@ -57,8 +57,8 @@
     {
       "path": "retaining-wall-sensor-processed-v2.html",
       "role": "responsive_html_master",
-      "sha256": "593c84135642e2588492349a35b2c9f815d8fdacf00a6f70e065b603719c8804",
-      "size_bytes": 15943996
+      "sha256": "0851a9437dce01e19a9bb80c0723e9727ac3c16f23a13a28ae2cf00f3af94ce3",
+      "size_bytes": 15995352
     }
   ],
   "manifest_version": 2
