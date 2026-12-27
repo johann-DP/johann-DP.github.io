@@ -101,4 +101,14 @@ const confirmed=render([reference(26,1,2),reference(30,3,4)],
   {actual:{...actual,continuity:"unchanged"},anchor});
 near(confirmed.point(30,"raw").y,3);
 near(confirmed.point(30,"corrected").y,4);
+// With no median, an unchanged instrument may still retain the same local datum.
+// Carry its existing offset, never pin the first post-work value to the previous level.
+const uninterrupted=render([local(16,1,.5,-1),local(18,18,0,0),local(26,18,.25,-.25),
+  {date:date(28),reason:"work",native:[0,0]},local(30,18,.625,-.5),local(31,31,0,0)],
+  {actual:{...actual,continuity:"unchanged"}});
+near(uninterrupted.point(30,"raw").y,1.125);
+near(uninterrupted.point(30,"corrected").y,-1.5);
+near(uninterrupted.point(31,"corrected").y,-1.5);
+assert.doesNotMatch(uninterrupted.point(30,"raw").text,/Reprise/);
+assert.equal(uninterrupted.point(28,"raw"),undefined);
 assert.equal(render([{date:date(28),reason:"awaiting",native:[0,0]}]).traces.length,0);

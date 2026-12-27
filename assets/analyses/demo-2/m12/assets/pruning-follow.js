@@ -42,7 +42,7 @@
   table($("follow-targets"),["Date cible","Prévision (mm)","Plage 95 % (mm)","Mesure (mm)","Mesure moins prévision (mm)"],
     d.forecast.map(t=>[date(t.date),mm(t.mm),hasInterval(t)?mm(t.lo)+" à "+mm(t.hi):"Indisponible",mm(t.observed,2),signed(t.diff)]),"Aucune prévision disponible.");
   // Only translate copies for display. Keep the comparison baseline, when available,
-  // fixed at zero. Never align the two sides of the intervention to one another.
+  // fixed at zero. Never force equality across the intervention.
   function wallDisplay(rows){
     const periods=[];
     let current=null;
@@ -53,7 +53,10 @@
       const start=row.local_start ?? null;
       if(!current || current.after!==after || current.start!==start){
         const restart=Boolean(current && current.after===after);
-        current={after,start,restart,rows:[]};
+        const previous=periods.at(-1);
+        const shared=Boolean(after && start && !previous?.after && start===previous?.start
+          && d.actual.continuity==="unchanged");
+        current={after,start,restart,shared,rows:[]};
         periods.push(current);
       }
       const [raw,corrected]=row.local ?? [row.raw,row.corrected];
@@ -62,12 +65,17 @@
     // Per series, work outwards from the reference. A missing temperature
     // must not introduce a zero, move the raw series or fill a missing day.
     for(const key of ["raw","corrected"]){
-      let chain=[];
+      let chain=[],lastOffset=0;
       for(const period of periods){
         if(!period.restart)chain=[];
         const points=period.rows.filter(r=>Number.isFinite(r[key]));
-        if(!points.length)continue;
-        if(chain.length){
+        if(!points.length){lastOffset=0;continue;}
+        const first=points[0][key];
+        if(period.shared){
+          // Same sensor datum on both sides. Retain the actual change across
+          // the works, and keep the gap between the two traces.
+          for(const r of points)r[key]+=lastOffset;
+        }else if(chain.length){
           points[0].resumed[key]=true;
           if(period.start===null){
             const offset=points[0][key]-chain.at(-1)[key];
@@ -77,6 +85,7 @@
             for(const r of points)r[key]+=offset;
           }
         }
+        lastOffset=points[0][key]-first;
         chain.push(...points);
       }
     }
@@ -100,7 +109,10 @@
       const when=restarts.length===1 && first.resumed.raw && first.resumed.corrected?" le "+date(first.date):"";
       note.append(" Après une remise à zéro, chaque courbe reprend au dernier niveau connu (cercle vide"+when+"). Le déplacement pendant la coupure reste inconnu.");
     }
-    if(periods.some(p=>p.after && p.start)){
+    const firstAfter=periods.find(p=>p.after);
+    if(firstAfter?.shared){
+      note.append(" Le capteur a conservé le même repère pendant les travaux. L’écart entre les deux périodes reste visible.");
+    }else if(firstAfter?.start){
       note.append(" Après les travaux, les pointillés ont leur propre origine. Aucun raccord ne traverse le chantier.");
     }
   }
