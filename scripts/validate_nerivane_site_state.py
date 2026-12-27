@@ -175,7 +175,7 @@ DEFAULT_BASELINE: dict[str, Any] = {
     },
     "maintenance_catalogue_fragment_sha256": "24f984b4ce8bfe678b0dc175331337623fd9c9fae2cde36a900dcd78d69d90f1",
     "catalogue_outside_sha256": "8d834bb4acc87c82e835895f0f2b6a69a392f05fd6d324996ff9ecab8f24f8ca",
-    "protected_snapshot_sha256": "bc532bfbecdaf813aa1a707fc2aba769b6a6671ddc5476bb60f2ab52744ab564",
+    "protected_snapshot_sha256": "a08b1ba898c969442e2734ea14b257ca8ef5274c02262891029f0a7c03ef12c3",
     "demo2_rotating_skeletons": {
         "retaining-wall-restart.js": "a305c904bd268de00096250e247f0aa95980f562f969034b44cd299dbbce9dff",
         "fissure-recente-meme-format.html": "31adafb7971be8404356ed868992d6cd723a7543a2bd3777f4b6704e94dfcbbf",
