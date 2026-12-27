@@ -8,7 +8,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "tests"))
 
+from restart_scenarios import two_more_restarts
 import promote_demo2_validated_release as promotion
 import retaining_wall_restart_data as restart
 import validate_nerivane_site_state as states
@@ -28,6 +30,7 @@ class RestartDataTests(unittest.TestCase):
 
     def test_new_sensor_updates_use_same_inventory_and_skeleton(self):
         old = copy.deepcopy(self.obj)
+        old.pop("restarts", None)
         old["rows"] = old["rows"][:2]
         old["anchors"] = None
         old["coverage"].update(last_closed_local=old["rows"][-1][0], last_complete_day=None,
@@ -51,6 +54,7 @@ class RestartDataTests(unittest.TestCase):
 
     def test_next_export_completes_only_its_last_weather_hour_and_extends_the_sensor(self):
         old = copy.deepcopy(self.obj)
+        old.pop("restarts", None)
         old["rows"] = old["rows"][:8]
         focal = old["rows"][-2]
         stamp = datetime.fromisoformat(focal[1]).astimezone(timezone(timedelta(hours=8)))
@@ -69,7 +73,8 @@ class RestartDataTests(unittest.TestCase):
 
         def coverage(obj):
             rows = obj["rows"]
-            obj["coverage"].update(last_closed_local=rows[-1][0], raw_last_local=rows[-1][0],
+            raw_last = datetime.fromisoformat(rows[-1][0]) + timedelta(hours=1)
+            obj["coverage"].update(last_closed_local=rows[-1][0], raw_last_local=raw_last.isoformat(),
                                    last_complete_day=None, last_normalized_local=next(
                                        r[0] for r in reversed(rows) if r[6] is not None))
 
@@ -109,6 +114,45 @@ class RestartDataTests(unittest.TestCase):
             mutate(bad)
             with self.assertRaises(ValueError):
                 restart.transition(original, wrap(bad), weather=(before, after))
+
+    def test_cumulative_restarts_and_append_only_history(self):
+        data = two_more_restarts(self.obj)
+        candidate = wrap(data)
+        self.assertEqual(restart.read(candidate), data)
+        prior = copy.deepcopy(data)
+        prior["source"]["sensor_generation_sha256"] = "a" * 64
+        prior["restarts"].pop()
+        prior["rows"] = [r for r in prior["rows"] if r[2] <= 38]
+        prior["coverage"].update(last_closed_local=prior["rows"][-1][0],
+                                 last_normalized_local=prior["rows"][-1][0],
+                                 raw_last_local="2026-12-29T21:05:00", raw_last_measured_mm=12.54)
+        self.assertEqual(restart.transition(wrap(prior), candidate), candidate)
+        prior["restarts"][0]["boundary"]["source_prefix_sha256"] = "f"*64
+        self.assertEqual(restart.read(wrap(prior)), prior)
+        with self.assertRaises(ValueError):
+            restart.transition(wrap(prior), candidate)
+        self.assertEqual(states._demo2_rotation_skeleton(candidate, "restart-series"), restart.SKELETON)
+        for change in (
+            lambda x: x.update(restarts=[]),
+            lambda x: x["restarts"].reverse(),
+            lambda x: x["restarts"][0]["boundary"].update(previous_origin=36),
+            lambda x: x["restarts"][0]["boundary"].update(source_prefix_sha256="bad"),
+            lambda x: x["restarts"][1]["boundary"].update(first_excluded_source_line=3618200),
+            lambda x: x["restarts"][1]["boundary"].update(source_timestamp="2026-12-29T21:15:02"),
+            lambda x: x["restarts"][0]["anchors"].update(first_measured_mm=0.),
+            lambda x: x["restarts"][0].update(anchors=None),
+            lambda x: x["restarts"][1]["anchors"].update(previous_graphical_mm=12., graphical_offset_mm=16.),
+            lambda x: x["restarts"][1]["anchors"].update(previous_local="2026-12-29 19:00:00"),
+            lambda x: x["rows"][-1].__setitem__(2, 38),
+            lambda x: x["rows"][-1].__setitem__(1, "2026-12-30T01:00:00+00:00"),
+            lambda x: x["coverage"].update(raw_last_local="2026-12-30T01:59:59"),
+            lambda x: x["rows"][-6].__setitem__(0, "2026-12-29 21:00:00"),
+            lambda x: x["coverage"].update(last_complete_day="2026-12-26"),
+        ):
+            bad = copy.deepcopy(data)
+            change(bad)
+            with self.subTest(change=change.__code__.co_firstlineno), self.assertRaises(ValueError):
+                restart.read(wrap(bad))
 
     def test_rejects_mixed_reference_rewritten_measures_extra_script_and_fictitious_normalisation(self):
         for mutator in (lambda x: x["rows"][2].__setitem__(0, "2026-12-17 14:00:00"),
