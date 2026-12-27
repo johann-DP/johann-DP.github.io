@@ -742,8 +742,12 @@ noscript { display: block; margin-top: 12px; color: var(--red); }
   }
   document.getElementById("source-clock-explanation").innerHTML = segmentationExplanation();
   const continuation = window.retainingWallRestart;
-  const RESTART = continuation && continuation.source && REVIEW.sensor_snapshot_sha256
+  const RESTART = continuation && continuation.source && continuation.anchors && REVIEW.sensor_snapshot_sha256
     && continuation.source.sensor_snapshot_sha256 === REVIEW.sensor_snapshot_sha256 ? continuation : null;
+  const restarts = RESTART ? [RESTART, ...(RESTART.restarts || [])] : [];
+  const latestOrigin = restarts.length ? restarts[restarts.length-1].boundary.new_origin : null;
+  const restartDates = new Set(restarts.flatMap(({boundary}) =>
+    [boundary.previous_source_timestamp.slice(0,10),boundary.source_timestamp.slice(0,10)]));
   if (continuation && !RESTART) {
     document.getElementById("restart-coverage").textContent="La nouvelle série du comparateur est en cours de synchronisation. Cette vue présente les mesures du dernier historique compatible.";
   }
@@ -752,9 +756,12 @@ noscript { display: block; margin-top: 12px; color: var(--red); }
   coverageEnd.textContent = sourceDateShort(lastTimestamp) + (RESTART ? " à " + lastTimestamp.slice(11,16).replace(":"," h ") : "");
   if (RESTART) {
     const coverage=RESTART.coverage, day=lastTimestamp.slice(0,10);
-    const complete=day>coverage.last_complete_day ? " La journée du "+sourceDateShort(day)+" est incomplète." : "";
+    const complete=!coverage.last_complete_day || day>coverage.last_complete_day ? " La journée du "+sourceDateShort(day)+" est incomplète." : "";
     const normalized=coverage.last_normalized_local ? " Dernière heure normalisée le "+sourceDateTimeShort(coverage.last_normalized_local)+"." : "";
-    document.getElementById("restart-coverage").textContent="Le capteur a changé de repère le "+sourceDateShort(RESTART.anchors.first_local)+". Le raccord affiché aligne les deux bornes horaires. Le déplacement pendant l’interruption reste inconnu."+complete+" Dernière heure de mesure complète le "+sourceDateTimeShort(coverage.last_closed_local)+"."+normalized;
+    const latest=sourceDateShort(restarts[restarts.length-1].boundary.source_timestamp);
+    const note=restarts.length===1 ? "Le capteur a changé de repère le "+latest+". Le raccord affiché aligne les deux bornes horaires. Le déplacement pendant l’interruption reste inconnu."
+      : "Dernier changement de repère du capteur le "+latest+". Chaque raccord aligne les deux bornes horaires. Le déplacement pendant les interruptions reste inconnu.";
+    document.getElementById("restart-coverage").textContent=note+complete+" Dernière heure de mesure complète le "+sourceDateTimeShort(coverage.last_closed_local)+"."+normalized;
     document.getElementById("latest-origin").hidden=false;
   }
   coverageEnd.setAttribute("datetime", String(lastTimestamp).replace(" ", "T"));
@@ -773,9 +780,10 @@ noscript { display: block; margin-top: 12px; color: var(--red); }
 
   // Extend the chart's working arrays, keeping the archived payload and its diagnostics intact.
   function addRestartHours(restart) {
-    const {anchors, boundary, coverage, thermal, rows} = restart;
-    const previous = P.origins.find(o => o.id === boundary.previous_origin);
-    const fresh = {id:boundary.new_origin, start:anchors.first_local, n:0, thermal_available:false};
+    const {coverage, thermal, rows} = restart;
+    const previous = P.origins.find(o => o.id === restart.boundary.previous_origin);
+    const origins = new Map([[previous.id, previous]]);
+    const offsets = new Map([[previous.id, P.global_hourly[P.global_hourly.length-1][GH.baseOffset]]]);
     const summaries = new Map(), days = new Set();
     function addCoverage(target, delta) {
       for (const [key, count] of Object.entries(delta)) target[key] = (target[key] || 0) + count;
@@ -784,19 +792,30 @@ noscript { display: block; margin-top: 12px; color: var(--red); }
       const i = (sorted.length - 1) * p;
       return sorted[Math.floor(i)] + (sorted[Math.ceil(i)] - sorted[Math.floor(i)]) * (i % 1);
     }
-    const previousOffset = P.global_hourly[P.global_hourly.length-1][GH.baseOffset];
-    const localShift = anchors.previous_measured_mm - anchors.first_measured_mm;
-    const baseOffset = previousOffset + localShift;
+    // The historical chart already accounts for the spring clock step. Chain
+    // only the native endpoint differences, keeping every break switchable.
+    for (const {boundary, anchors} of restarts) {
+      const {previous_origin: prior, new_origin: id} = boundary;
+      const localShift = anchors.previous_measured_mm - anchors.first_measured_mm;
+      const baseOffset = offsets.get(prior) + localShift;
+      offsets.set(id, baseOffset);
+      origins.set(id, {id, start:anchors.first_local, n:0, thermal_available:false, values:[]});
+      P.offsets.push([parseNaiveTime(anchors.first_local),anchors.first_local,prior,id,true,
+        "Raccord graphique fin → début","Changement de repère",null,"Rupture de repère",localShift,baseOffset,
+        anchors.previous_measured_mm,anchors.first_measured_mm,1,1,null,null,boundary.first_excluded_source_line,
+        "Changement de repère",null,anchors.previous_local,"Égalité des bornes horaires, uniquement pour l’affichage"]);
+    }
     for (const [local, utc, origin, measured, cycles, temperature, normalized, status] of rows) {
-      const x = parseNaiveTime(local), allowed = finite(normalized), offset = origin === fresh.id ? baseOffset : previousOffset;
-      const originInfo = origin === fresh.id ? fresh : previous;
+      const x = parseNaiveTime(local), allowed = finite(normalized), offset = offsets.get(origin);
+      const originInfo = origins.get(origin);
+      if (originInfo !== previous) originInfo.values.push(measured);
       const summary = summaries.get(origin) || {measured_hour_count:0,normalized_hour_count:0,extended_hour_count:0,historical_hour_count:0,exploitable_hour_count:0,no_temperature_hour_count:0,out_of_domain_hour_count:0,clock_ambiguous_hour_count:0,low_cycle_hour_count:0};
       summary.measured_hour_count++;
       if (finite(temperature) && cycles >= thermal.minimum_cycle_count) { summary.extended_hour_count++; summary.exploitable_hour_count++; }
       if (allowed) summary.normalized_hour_count++;
       else if (status === "NO_EXACT_OUTDOOR_TEMPERATURE") summary.no_temperature_hour_count++;
       else if (status === "OUTSIDE_DOCUMENTED_TEMPERATURE_DOMAIN") summary.out_of_domain_hour_count++;
-      else if (status === "CLOCK_AMBIGUOUS") summary.clock_ambiguous_hour_count++;
+      else if (status === "CLOCK_AMBIGUOUS_OR_NONEXISTENT") summary.clock_ambiguous_hour_count++;
       else if (cycles < thermal.minimum_cycle_count) summary.low_cycle_hour_count++;
       summaries.set(origin, summary);
       originInfo.end = local; originInfo.n++;
@@ -822,30 +841,31 @@ noscript { display: block; margin-top: 12px; color: var(--red); }
       const ordered=hours.map(r => r[GH.measured]).sort((a,b) => a-b);
       const q=quantile(ordered,.25), m=quantile(ordered,.5), Q=quantile(ordered,.75);
       const mid=median(hours.map(r => r[GH.x]));
-      P.global_daily.push([mid,date,first[GH.origin],hours.length,m,q,Q,m+offset,q+offset,Q+offset,hours.length<20 || date>coverage.last_complete_day]);
+      P.global_daily.push([mid,date,first[GH.origin],hours.length,m,q,Q,m+offset,q+offset,Q+offset,
+        hours.length<20 || restartDates.has(date) || !coverage.last_complete_day || date>coverage.last_complete_day]);
     }
-    fresh.center_mm = median(rows.filter(r => r[2]===fresh.id).map(r => r[3]));
-    fresh.thermal = summaries.get(fresh.id);
-    fresh.thermal_available = fresh.thermal.normalized_hour_count > 0;
-    P.origins.push(fresh);
+    for (const fresh of origins.values()) {
+      if (fresh === previous) continue;
+      fresh.center_mm = median(fresh.values);
+      delete fresh.values;
+      fresh.thermal = summaries.get(fresh.id);
+      fresh.thermal_available = fresh.thermal.normalized_hour_count > 0;
+      P.origins.push(fresh);
+      P.thermal_coverage.push(Object.assign({analysis_origin_regime_id:fresh.id},fresh.thermal));
+    }
     const pastDelta = summaries.get(previous.id);
     if (pastDelta) {
       addCoverage(previous.thermal, pastDelta);
       addCoverage(P.thermal_coverage.find(c => c.analysis_origin_regime_id===previous.id), pastDelta);
     }
-    P.thermal_coverage.push(Object.assign({analysis_origin_regime_id:fresh.id},fresh.thermal));
     for (const counts of summaries.values()) addCoverage(P.metadata.thermal_extension.coverage_totals,counts);
-    P.offsets.push([parseNaiveTime(anchors.first_local),anchors.first_local,previous.id,fresh.id,true,
-      "Raccord graphique fin → début","Changement de repère",null,"Rupture de repère",localShift,baseOffset,
-      anchors.previous_measured_mm,anchors.first_measured_mm,1,1,null,null,boundary.first_excluded_source_line,
-      "Changement de repère",null,anchors.previous_local,"Égalité des bornes horaires, uniquement pour l’affichage"]);
     return days;
   }
 
   function addLatestReading(data, offsets) {
-    if (!RESTART || (!isGlobal() && originNumber()!==RESTART.boundary.new_origin)) return;
-    const {coverage, boundary} = RESTART, raw = coverage.raw_last_measured_mm;
-    const x = parseNaiveTime(coverage.raw_last_local), origin = boundary.new_origin;
+    if (!RESTART || (!isGlobal() && originNumber()!==latestOrigin)) return;
+    const {coverage} = RESTART, raw = coverage.raw_last_measured_mm;
+    const x = parseNaiveTime(coverage.raw_last_local), origin = latestOrigin;
     const display = raw + (isGlobal() ? offsets.values[origin] : -selectedOrigin().center_mm);
     const date=sourceDateShort(coverage.raw_last_local)+" à "+coverage.raw_last_local.slice(11,19);
     data.traces.push({type:"scatter",mode:"markers",name:"Dernière lecture du capteur",x:[x],y:[display],
@@ -867,7 +887,7 @@ noscript { display: block; margin-top: 12px; color: var(--red); }
       for (const group of groups.values()) {
         const first=group[0], date=first[T.time].slice(0,10), origin=first[T.origin];
         const available=corrected ? group.filter(r => r[T.allowed]) : group;
-        if (!available.length || (available.length>=20 && date<=RESTART.coverage.last_complete_day)) continue;
+        if (!available.length || (available.length>=20 && !restartDates.has(date) && date<=RESTART.coverage.last_complete_day)) continue;
         const shift=isGlobal() ? offsets.values[origin] : -selectedOrigin().center_mm;
         x.push(median(available.map(r => r[T.x])));
         y.push(median(available.map(r => r[T.measured] + shift - (corrected ? r[T.component] : 0))));
@@ -1097,7 +1117,7 @@ noscript { display: block; margin-top: 12px; color: var(--red); }
     if (!rows.length) return [0, 12 * HOUR];
     const minimum = Math.min.apply(null, rows.map(function (row) { return Number(row[GH.x]); }));
     let maximum = Math.max.apply(null, rows.map(function (row) { return Number(row[GH.x]); }));
-    if (RESTART && (isGlobal() || originNumber()===RESTART.boundary.new_origin)) {
+    if (RESTART && (isGlobal() || originNumber()===latestOrigin)) {
       maximum=Math.max(maximum,parseNaiveTime(RESTART.coverage.raw_last_local));
       const panelWidth = app.getBoundingClientRect().width;
       const usableWidth = Math.max(175,panelWidth - (window.innerWidth<560 ? 115 : 170));
@@ -1312,7 +1332,8 @@ noscript { display: block; margin-top: 12px; color: var(--red); }
   function dailyThermalSeries(rows, valueKey, countKey) {
     const x=[], y=[], custom=[]; let previous=null;
     rows.forEach(function (row) {
-      const valid = row[countKey] >= 20 && finite(row[valueKey]) && !(RESTART && row.date>RESTART.coverage.last_complete_day);
+      const valid = row[countKey] >= 20 && finite(row[valueKey]) && !restartDates.has(row.date)
+        && !(RESTART && row.date>RESTART.coverage.last_complete_day);
       const continuous = previous && previous.valid && valid && previous.origin===row.__origin && dayNumber(row.date)-dayNumber(previous.date)===1 && !gapBetween(row.__origin, previous.x, row.x);
       if ((!continuous || !valid) && x.length && x[x.length-1]!==null) { x.push(null); y.push(null); custom.push(null); }
       if (valid) { x.push(row.x); y.push(row[valueKey]); custom.push([row.date,row.__origin,row[countKey]]); }
@@ -1368,7 +1389,7 @@ noscript { display: block; margin-top: 12px; color: var(--red); }
   }
 
   function latestTimeLabel(range) {
-    if (!RESTART || (!isGlobal() && originNumber()!==RESTART.boundary.new_origin)) return [];
+    if (!RESTART || (!isGlobal() && originNumber()!==latestOrigin)) return [];
     const stamp=RESTART.coverage.raw_last_local, last=parseNaiveTime(stamp);
     if(last<range[0] || last>range[1]) return [];
     return [{xref:"paper",yref:"paper",x:1,y:1,xanchor:"right",yanchor:"bottom",yshift:6,
@@ -1444,7 +1465,7 @@ noscript { display: block; margin-top: 12px; color: var(--red); }
 
   function reasonLabel(code){const map={NO_EXACT_OUTDOOR_TEMPERATURE:"température extérieure non appariée dans le jeu utilisé",OUTSIDE_DOCUMENTED_TEMPERATURE_DOMAIN:"température hors plage documentée",LOW_CYCLE_SUPPORT:"moins de 20 cycles dans cette heure",CLOCK_AMBIGUOUS:"heure ambiguë"};return map[code]||String(code||"aucun");}
   function boundaryReason(origin){
-    if(RESTART && Number(origin)===RESTART.boundary.new_origin)return "Changement de repère du comparateur. La translation aligne la dernière heure du repère précédent et la première heure du nouveau. Le déplacement du mur pendant la coupure reste inconnu.";
+    if(restarts.some(r=>r.boundary.new_origin===Number(origin)))return "Changement de repère du comparateur. La translation aligne la dernière heure du repère précédent et la première heure du nouveau. Le déplacement du mur pendant la coupure reste inconnu.";
     if(Number(origin)===0)return "Début de l’enregistrement.";
     if(CLOCK_CORRECTION && Number(origin)===34)return "Passage à l’heure d’été le 29 mars 2026, sous l’hypothèse d’une horloge de Paris : environ 30,50 secondes entre cycles malgré le saut de l’heure affichée. Identifiant technique conservé ; aucun raccord graphique supplémentaire.";
     const r=(P.resumptions||[]).find(x=>Number(x[3])===Number(origin));
@@ -1529,7 +1550,7 @@ noscript { display: block; margin-top: 12px; color: var(--red); }
   tabs.overview.addEventListener("click",function(){setView("overview");});tabs.sequence.addEventListener("click",function(){state.origin="all";select.value="all";state.aligned=true;state.hourly=false;setView("sequence");});tabs.thermal.addEventListener("click",function(){state.origin="all";select.value="all";state.aligned=true;state.hourly=false;setView("thermal");});
   document.getElementById("latest-origin").addEventListener("click",function(){
     if(!RESTART)return;
-    state.origin=String(RESTART.boundary.new_origin);select.value=state.origin;state.hourly=true;
+    state.origin=String(latestOrigin);select.value=state.origin;state.hourly=true;
     setView(state.view==="thermal"?"thermal":"sequence");
   });
   select.addEventListener("change",function(){state.origin=select.value;state.fullY=false;state.hourly=!isGlobal();renderActiveView();});

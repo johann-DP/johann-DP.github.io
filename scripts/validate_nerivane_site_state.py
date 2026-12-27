@@ -182,7 +182,7 @@ DEFAULT_BASELINE: dict[str, Any] = {
         "joint-dilatation-rendu-site.html": "590b3a0ba42d5bc0e10b5ea57987c7bf7d583def98620fef732b6961dc85be13",
         "retaining-wall-extrema-hours.html": "d4d116c6bfbe839ddf87f23879d79b3f833e6fefed045f6b14ff1e3ce6fa909d",
         "retaining-wall-median-day.html": "5fe9c842c5eae6ab515f9d1d854258e431d563caaa8489e24aa6d8a1016dd134",
-        "retaining-wall-sensor-processed-v2.html": "f08d98fdf5af951aaf6281f1141b6c5a769a0108ffbf58b707e93f4e8995f641",
+        "retaining-wall-sensor-processed-v2.html": "ea68f2e30946afbfec0ab41e7f4d6acd5c9e0ee5cf9be1b8da4578fa747b715d",
         "retaining-wall-sensor-source-values.html": "def4aa1ef8a7011b85632826032880ac9df3b8eda6f6d7524cffa3543b0c1820",
         "weather/complements/meteo_explorateur_toutes_mesures.html": "1b06b0c8f9eed1edaf5f6ccd698fa72ed65e7bc84596bcce4b05f9a60974e2e8",
         "weather/complements/meteo_qualite_acquisition.html": "132c8514f85102d5eaf9da6a35f5453a9875085f79bb375a775aa84581b9e2c5",

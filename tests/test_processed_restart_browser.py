@@ -6,9 +6,13 @@ from pathlib import Path
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import unittest
 from urllib.request import urlopen
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from restart_scenarios import two_more_restarts  # noqa: E402
 
 try:
     import websockets
@@ -85,12 +89,13 @@ class RestartBrowserTest(unittest.IsolatedAsyncioTestCase):
                 self.assertGreaterEqual(info["padding"],7,info)
             await check_timestamp_label("sequence-plot")
             result = await js("""(() => {
-              const data=window.retainingWallRestart, c=data.coverage, origin=data.boundary.new_origin;
+              const data=window.retainingWallRestart, c=data.coverage;
+              const origin=(data.restarts?.at(-1)||data).boundary.new_origin;
               const plot=document.getElementById("sequence-plot"), trace=plot.data.find(t=>t.name==="Dernière lecture du capteur");
               const latest=trace.x[0], inAxis=(v,r)=>v>=r[0]&&v<=r[1];
               Plotly.Fx.hover(plot,[{curveNumber:plot.data.indexOf(trace),pointNumber:0}]);
               const daily=plot.data.find(t=>t.name==="Médiane quotidienne"), partial=plot.data.find(t=>t.name==="Jour incomplet");
-              const dates=trace=>(trace.customdata||[]).filter(r=>r&&r[1]===origin).map(r=>r[0]);
+              const dates=trace=>(trace.customdata||[]).filter(r=>r&&r[1]>=data.boundary.new_origin).map(r=>r[0]);
               const split=daily.customdata.every((r,i,a)=>!i||!r||!a[i-1]||r[1]===a[i-1][1]);
               return {day:c.raw_last_local.slice(0,10),lastComplete:c.last_complete_day,raw:c.raw_last_measured_mm,
                 inspectable:trace.customdata[0][2],dateInHeader:document.querySelector("time").dateTime,
@@ -130,7 +135,63 @@ class RestartBrowserTest(unittest.IsolatedAsyncioTestCase):
               return [last("Mesure horaire"),c.last_closed_local,last("Après normalisation"),c.last_normalized_local];
             })()""")
             self.assertEqual(endings[0],endings[1])
-            self.assertEqual(endings[2],endings[3])
+            expected=await js("""retainingWallRestart.rows.filter(r=>r[2]===Number(
+                document.getElementById("origin-select").value)&&r[6]!==null).at(-1)?.[0]??null""")
+            self.assertEqual(endings[2],expected)
+
+            # Test a long gap followed by a second clock regression on a temporary copy.
+            demo=profile / "next"
+            demo.mkdir()
+            shutil.copyfile(FIGURE,demo/FIGURE.name)
+            script=FIGURE.with_name("retaining-wall-restart.js")
+            series=two_more_restarts(json.loads(script.read_text().split(" = ",1)[1][:-2]))
+            (demo/script.name).write_text("window.retainingWallRestart = "+
+                json.dumps(series,sort_keys=True,separators=(",",":"))+";\n")
+            await call("Page.navigate", dict(url=(demo/FIGURE.name).as_uri()))
+            await ready("sequence","all")
+            await check_timestamp_label("sequence-plot")
+            chain=await js("""(() => {
+              const p=document.getElementById("sequence-plot"), trace=n=>p.data.find(t=>t.name===n);
+              const offsets=window.__processedSignalReady.testHooks.effectiveOffsets().values;
+              const delta=retainingWallRestart.restarts.map(({boundary:b,anchors:a})=>
+                 a.first_measured_mm+offsets[b.new_origin]-(a.previous_measured_mm+offsets[b.previous_origin]));
+              const latest=trace("Dernière lecture du capteur");
+              return {delta, origin:latest.customdata[0][1], native:latest.y[0]-offsets[39],
+                text:document.getElementById("restart-coverage").textContent,
+                partial:trace("Jour incomplet").customdata.filter(r=>r[0]==="2026-12-29").map(r=>r[1]),
+                boundaries:trace("Frontières").text.slice(-2),
+                complete:trace("Médiane quotidienne").customdata.filter(Boolean).at(-1).slice(0,2)};
+            })()""")
+            self.assertTrue(all(abs(v)<1e-8 for v in chain["delta"]),chain)
+            self.assertEqual(chain["origin"],39)
+            self.assertAlmostEqual(chain["native"],-3.96)
+            self.assertIn("29/12/2026",chain["text"])
+            self.assertEqual(chain["partial"],[38,39])
+            self.assertEqual(chain["complete"],["2026-12-28",38])
+            for pair, text in zip(["37 → 38","38 → 39"],chain["boundaries"],strict=True):
+                self.assertIn(pair,text)
+                self.assertIn("Changement de repère",text)
+            await js('document.getElementById("tab-overview").click()')
+            await ready("overview","all")
+            await js('document.querySelector("#sequence-list [data-origin=\'38\']").click()')
+            await ready("sequence","38")
+            self.assertFalse(await js('document.getElementById("sequence-plot").data.some(t=>t.name==="Dernière lecture du capteur")'))
+            await js('document.getElementById("tab-thermal").click()')
+            await ready("thermal","all")
+            await check_timestamp_label("thermal-plot")
+            mixed=await js("""(() => {
+              const rows=name=>document.getElementById("thermal-plot").data.find(t=>t.name===name)
+                .customdata.filter(r=>r&&r[0]==="2026-12-29").map(r=>r.slice(1,3));
+              return [rows("Mesure quotidienne"),rows("Normalisation quotidienne"),
+                rows("Mesure quotidienne partielle"),rows("Normalisation quotidienne partielle")];
+            })()""")
+            self.assertEqual(mixed,[[],[],[[38,21],[39,2]],[[38,21],[39,2]]])
+            await js('document.getElementById("latest-origin").click()')
+            await ready("thermal","39")
+            self.assertEqual(await js('document.getElementById("origin-select").value'), "39")
+            self.assertEqual(await js("""document.getElementById("thermal-plot").data
+                .find(t=>t.name==="Après normalisation").customdata.filter(Boolean).map(r=>r[0])"""),
+                [row[0] for row in series["rows"] if row[2]==39])
 
             if width == 1280:
                 # Simulate receiving the updated HTML and a stale adjacent data file.
