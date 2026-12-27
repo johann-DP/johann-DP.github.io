@@ -93,7 +93,7 @@
     const description=$("pruning-wall-chart").closest("section").querySelector("h2 + p");
     description.textContent="Chaque point résume 24 heures de mesures. Les pointillés montrent les variations observées sans entrer dans le calcul de l’effet de l’élagage.";
     if(!d.anchor && !periods[0].after){
-      note.append(" Avant travaux, le zéro correspond au "+date(periods[0].start)+".");
+      note.append(" Avant travaux, chaque courbe part de sa première valeur disponible dans la période ouverte le "+date(periods[0].start)+".");
     }
     if(restarts.length){
       const first=restarts[0].rows[0];
@@ -121,7 +121,7 @@
     out.textContent="Sur le graphique, "+pair(point.raw,point.corrected);
     if(point.resumed.raw || point.resumed.corrected)out.append(" Reprise après coupure. Le raccord est uniquement graphique.");
     if(r.local && (point.raw!==r.local[0] || point.corrected!==r.local[1])){
-      out.append(" Variation mesurée depuis le "+date(r.local_start)+" dans cette période, "+pair(...r.local));
+      out.append(" Dans la période ouverte le "+date(r.local_start)+", la variation depuis la première valeur disponible de chaque série est de "+pair(...r.local));
     }
   }
   showDay();wallSelect.addEventListener("change",showDay);

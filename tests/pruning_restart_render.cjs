@@ -82,6 +82,12 @@ assert.equal(anchored.point(13,"corrected").y,null);
 assert.equal(anchored.point(14,"raw").symbol,"circle");
 assert.equal(anchored.point(14,"corrected").symbol,"circle-open");
 near(anchored.point(16,"raw").y,3.5);
+const delayed=render([local(16,1,.5,-1),local(18,18,0,null),local(19,18,.125,0)]);
+near(delayed.point(18,"raw").y,.5);
+assert.equal(delayed.point(18,"corrected").y,null);
+near(delayed.point(19,"corrected").y,-1);
+assert.equal(delayed.point(19,"corrected").symbol,"circle-open");
+assert.equal(delayed.point(19,"raw").symbol,"diamond");
 // No artificial movement cancellation across the intervention, even with no recorded work days.
 const actual={start:date(28),end:date(29),nature:"test",continuity:"unknown"};
 for(const middle of [[],[{date:date(28),reason:"work",native:[0,0]}]]){
