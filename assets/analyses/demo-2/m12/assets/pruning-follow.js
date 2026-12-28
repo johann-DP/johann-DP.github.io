@@ -11,7 +11,9 @@
   const work=d.actual?[d.actual.start,d.actual.end]:d.scheduled;
   const frozen=d.anchor?.method==="hourly28-v1"?d.anchor:null;
   const upcoming=!d.actual, lock=d.mode.startsWith("locked")||Boolean(frozen && d.origin), fallback=d.mode.endsWith("fallback");
-  const dates=work.map(date).join(" – ");
+  const singleDay=work[0]===work[1];
+  const when=singleDay?" le "+date(work[0]):" du "+date(work[0])+" au "+date(work[1]);
+  const chartDates=singleDay?date(work[0]).slice(0,5):date(work[0]).slice(0,5)+"–"+date(work[1]).slice(0,5);
   const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
   const waiting=upcoming&&(d.awaiting_confirmation||today>=work[0]);
   const period=waiting?"Réalisation à confirmer · dates annoncées":upcoming?"Élagage prévu":"Élagage documenté";
@@ -24,11 +26,11 @@
     const hr=t.createTHead().insertRow();headers.forEach(h=>{const cell=el("th",h);cell.scope="col";hr.append(cell);});
     const body=t.createTBody();rows.forEach(row=>{const tr=body.insertRow();row.forEach((v,i)=>{const td=tr.insertCell();td.textContent=v;td.dataset.label=headers[i];});});root.replaceChildren(sc);
   }
-  $("follow-fresh").textContent="Dernier relevé de fissure le "+date(d.cutoff)+" · dernière journée complète du mur le "+date(d.wall_through)+".";
-  $("follow-status").replaceChildren(el("strong",period+" du "+date(work[0])+" au "+date(work[1])+". "),
+  $("follow-fresh").textContent="Suivi publié · fissure jusqu’au "+date(d.cutoff)+" · journées complètes du mur jusqu’au "+date(d.wall_through)+".";
+  $("follow-status").replaceChildren(el("strong",period+when+". "),
     document.createTextNode(upcoming?"Les dates effectives et la nature exacte des travaux seront confirmées sur le terrain.":d.actual.nature+". Le suivi ultérieur est compté depuis le dernier jour de chantier."));
   const last=d.crack.at(-1), metrics=[
-    [mm(last.value_mm,2)+" mm","Dernière ouverture mesurée",date(last.date)],
+    [mm(last.value_mm,2)+" mm","Dernière ouverture publiée",date(last.date)],
     [lock?"Conservée":d.mode==="missing"?"Indisponible":"Provisoire","Référence de prévision",d.origin?"Calcul du "+issue+" (Paris)":"Aucune émission conservée admissible"],
     [waiting?"À confirmer":upcoming?"À venir":String(d.post_count),"Relevés de fissure après travaux",upcoming?"À partir des dates effectives":("Depuis le "+date(shift(work[1],1)))]];
   metrics.forEach(([a,b,c])=>{const n=el("div");n.className="metric";n.append(el("strong",a),el("span",b),el("small",c));$("follow-metrics").append(n);});
@@ -123,6 +125,9 @@
       note.append(" Après les travaux, les pointillés ont leur propre origine. Aucun raccord ne traverse le chantier.");
     }
   }
+  if(d.actual?.continuity==="unchanged" && work[0]==="2026-12-28"){
+    note.append(" Selon le sens de montage confirmé par le propriétaire, une hausse de la lecture brute du comparateur S1 correspond à un déplacement relatif vers la route, une baisse à un rapprochement du bâtiment. Cette lecture inclut les effets thermiques et ne mesure pas directement la pression exercée sur le mur.");
+  }
   function showSensitivity(anchor){
     const panel=el("details");panel.id="follow-sensitivity";panel.className="technical";
     const body=el("div");body.className="details-body";
@@ -210,7 +215,8 @@
   $("follow-slope").textContent="Pour suivre la tendance, on compare les pentes médianes entre paires de visites durant les huit semaines précédant le début et de J+28 à J+84 après la fin. Il faut quatre visites réparties sur au moins 28 jours dans chaque fenêtre. Avant : "+
     (d.slopes.before.value==null?"historique insuffisant":signed(d.slopes.before.value)+" mm par 28 jours ("+d.slopes.before.n+" visites du "+date(d.slopes.before.first)+" au "+date(d.slopes.before.last)+")")+
     ". Après : "+(d.slopes.after.value==null?"en attente d’un recul suffisant":(d.slopes.after.complete?"fenêtre close, ":"estimation provisoire en cours de fenêtre, ")+signed(d.slopes.after.value)+" mm par 28 jours ("+d.slopes.after.n+" visites du "+date(d.slopes.after.first)+" au "+date(d.slopes.after.last)+")")+".";
-  $("follow-takeaway").textContent=waiting?"Le calendrier annoncé est atteint. Le suivi attend la confirmation des dates et du montage. Les mesures de la fissure et les lectures du capteur dans son propre repère restent consultables.":upcoming?"Les mesures décrivent pour le moment la situation avant l’élagage. La chronologie permettra de rechercher un changement durable de niveau ou de pente après l’intervention.":
+  $("follow-takeaway").textContent=!upcoming && !d.post_count && !d.wall.some(r=>r.date>work[1] && r.raw!=null)?
+    "Le jour des travaux est exclu des comparaisons. Les premières mesures des jours suivants permettront de rechercher un changement durable du mur ou de la fissure.":waiting?"Le calendrier annoncé est atteint. Le suivi attend la confirmation des dates et du montage. Les mesures de la fissure et les lectures du capteur dans son propre repère restent consultables.":upcoming?"Les mesures décrivent pour le moment la situation avant l’élagage. La chronologie permettra de rechercher un changement durable de niveau ou de pente après l’intervention.":
     "Les mesures postérieures renseignent l’évolution observée. La météo, le mouvement propre de la fissure et les changements du capteur restent des explications possibles.";
   if(!window.Plotly)return;
   const rawCol="#416f9f", corrCol="#087f86", crackCol="#153f68", amber="#a65c00";
@@ -235,7 +241,7 @@
       yaxis:{title:{text:"mm"},gridcolor:"white",zerolinecolor:"#788b96",fixedrange:true,automargin:true},
       shapes:[{type:"rect",xref:"x",yref:"paper",x0:work[0],x1:shift(work[1],1),y0:0,y1:1,layer:"below",fillcolor:"rgba(210,144,36,0.22)",line:{color:"#966208",width:1,dash:upcoming?"dot":"solid"}}],
       annotations:[{xref:"x",yref:"paper",x:work[0],y:1.04,showarrow:false,xanchor:noteAnchor,yanchor:"bottom",
-        text:(waiting?"Dates annoncées":upcoming?"Élagage prévu":"Élagage réalisé")+" · "+date(work[0]).slice(0,5)+"–"+date(work[1]).slice(0,5),font:{size:compact?10:12,color:"#76500c"}}],
+        text:(waiting?"Dates annoncées":upcoming?"Élagage prévu":"Élagage réalisé")+" · "+chartDates,font:{size:compact?10:12,color:"#76500c"}}],
       hoverlabel:{bgcolor:"#fff",font:{color:"#153f68"}}};
   }
   function draw(){
