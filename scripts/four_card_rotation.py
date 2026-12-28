@@ -36,6 +36,23 @@ APPROVED_PAGES = {'factors': '9cda9649e1ba8824fcbfffd0c94174b27dc0107b897c6bb01c
  'forecast': 'a0b4ac05a983440ca2a3a3322b735198e1431a5919a60fa86da0a6efb88596d5',
  'pruning': 'f7cbd0ae42fc131b0286920aa24d6196c710c60dbec767a78a2c4b47002fc5a8',
  'wall-crack': 'cccb55a0ab9e4d7a563a8a697a7478701a31fc3560861e5ef0dffa13f7e95629'}
+
+# Exact editions of 7, 13, 20 and 27 December 2026. Preserve their historical
+# inventory, but never let a rollback match the new protected site fingerprint.
+ARCHIVED_PRUNING = {
+    M12 / "pages/pruning.html": {
+        APPROVED_PAGES["pruning"],
+        "418d24229ddf84f66cd7401ed2dc86e2729ea98f6020c155382fd106f1fa87b5",
+        "0182b629a6e715f6408688dfccb4fe27af25bd5a7568629ca16f66095d65e834",
+        "13f4bfc0796ebeec1bed623846154ab70773d83d286a547657b33ad4b1f3813f",
+    },
+    M12 / "assets/pruning-follow-data.js": {
+        "fc429a65730a96beb3cb7a393ed7eb8402bc728031a1cf5b7f5526627da46179",
+        "a86d0b0865aabb818ef6ceef159c23736de85af8f3ef20435fdf3830d4020da9",
+        "fcfd9328b4f7fc01ead48023872ed3fe732f2e1e9e53f6f3f44f1f5d12b24521",
+        "eda1f5749a788fe0a63a638d9881c3729a48dfbd88e8ce44c3157ee871dab47e",
+    },
+}
 # (fixed prefix, full byte length, fixed SHA-256, next result slot, markup hash).
 PAGE_SPANS = {
     'factors': [
@@ -80,7 +97,7 @@ PAGE_SPANS = {
         (' comparaisons</t', 100, '61bcce9461b3fffe15759dfb95096ff7cc99df2ff03e9b8b8d10715a1ec5e322', 'background_winter', None),
         (' comparaisons</t', 38, '8adccad2939877f5eaf4c12a898dc6a6772dfbc6300c91b058dc836c95b2f209', 'background_rows', '03c9d0c57d9abdca6420d0cf6802ab226e0379ad4d4d4653e63a4d66301f9d4e'),
         ('</tbody></table>', 26, '1b34d7a4e0917e09f630f3528f912efcdc20e8bac9437aae0cd425647d65925e', 'background_text', None),
-        ('</p></div></deta', 4974, '5068657c28b13893dd8ab5d5550a91bef6b17ad95f571fc4cf314abed3047665', None, None),
+        ('</p></div></deta', 4513, 'de9e49de004a2816d48a3bef85e1ffa94c48f795f2c071c32a4830195fd99d8b', None, None),
     ],
     'wall-crack': [
         ('<!doctype html>\n', 1417, '21215aa81f66d731a9cb2d4d8a020787cccc95798e2b8030097a23ea4174abfa', 'date_status', None),
@@ -222,6 +239,23 @@ def factors_wall(v):
     fixed = {k:v[k] for k in v if k not in ("models","date")}
     return json.dumps(fixed, ensure_ascii=False, sort_keys=True).encode()
 
+def _freeze_pruning_references(v):
+    """Dates, offsets, daily values and pre-work forecast are not rotating fields."""
+    def fingerprint(value):
+        return sha(json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode())
+
+    anchor = v["anchor"]
+    require(fingerprint(anchor) == "c34f01dcf24d419ef524427ed13d41318849645ae8c579c6e5200cd5071322bd")
+    require(v["cutoff"] >= "2026-12-27")
+    dates = [r["date"] for r in v["wall"]]
+    require(dates == sorted(set(dates)))
+    reference = [r for r in v["wall"] if anchor["start"] <= r["date"] <= anchor["end"]]
+    require(fingerprint(reference) == "befef3dca232b8b984244e01ac8538e02d52f5ac36ed874c058ea79dbf086338")
+    # Only observations and deviations may be added to the three forecasts.
+    issue = {k: v[k] for k in ("base_crack", "capture", "origin")}
+    issue["forecast"] = [{k: row[k] for k in ("date", "mm", "lo", "hi")} for row in v["forecast"]]
+    require(fingerprint(issue) == "7283b5769d3bfeb773237d508d6bf55757025c1e783ead7b3be0f8992dff5eea")
+
 def pruning(v):
     keys(v, "actual anchor awaiting_confirmation base_crack beta capture crack cutoff first forecast "
          "latest_pre left milestones mode origin post_count post_visits right scheduled slopes wall wall_through")
@@ -230,14 +264,12 @@ def pruning(v):
     optional(day,v["wall_through"]); optional(stamp,v["origin"]); optional(stamp,v["capture"])
     size(v["scheduled"],2); day(v["scheduled"][0]); day(v["scheduled"][1])
     require(v["beta"] == -0.14795608018181153)
-    require(v["mode"] in ("missing","locked","locked_fallback","provisional","provisional_fallback"))
+    require(v["mode"] == "locked")
     if v["actual"] is not None:
         actual=v["actual"]; keys(actual,"start end nature continuity"); day(actual["start"]); day(actual["end"])
         require(actual["continuity"] in ("unchanged","unknown","changed"))
         nature=actual["nature"]
         require(type(nature) is str and 0 < len(nature) <= 2000 and not re.search(r"[<>\x00]|[a-z]+://",nature,re.I))
-    if v["anchor"] is not None:
-        r=v["anchor"]; keys(r,"start end n"); day(r["start"]); day(r["end"]); count(r["n"])
     for k in ("base_crack","latest_pre"):
         if v[k] is not None:
             keys(v[k],"date mm"); day(v[k]["date"]); num(v[k]["mm"])
@@ -259,6 +291,7 @@ def pruning(v):
     for r in v["forecast"]:
         keys(r,"date diff hi lo mm observed"); day(r["date"]); num(r["mm"])
         for k in ("diff","hi","lo","observed"): optional(num,r[k])
+    _freeze_pruning_references(v)
     def visit(r):
         keys(r,"date measured predicted difference change"); day(r["date"])
         for k in ("measured","predicted","difference","change"): optional(num,r[k])
@@ -307,6 +340,8 @@ def validate_thumbnail(data):
 
 def skeleton(path, data):
     require(0 < len(data) <= 16_000_000)
+    if path in ARCHIVED_PRUNING and sha(data) in ARCHIVED_PRUNING[path]:
+        return b"REVIEWED_FOUR_CARD_DATA_V1"
     if path in PAGES:
         validate_page(path.stem, data)
     elif path in THUMBS:
@@ -325,4 +360,6 @@ def skeleton(path, data):
             require(line.startswith(prefix) and line.endswith(b";") and b"<" not in line and b">" not in line)
             values.append(json_data(line[len(prefix):-1]))
         (pruning if len(values)==1 else wall)(*values)
+    if path in ARCHIVED_PRUNING:
+        return b"REVIEWED_PRUNING_HOURLY28_V1"
     return b"REVIEWED_FOUR_CARD_DATA_V1"

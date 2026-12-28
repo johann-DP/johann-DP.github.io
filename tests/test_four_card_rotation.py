@@ -1,7 +1,10 @@
 """Scope and causality checks for the four new numerical cards inside the frozen site."""
+from copy import deepcopy
+from datetime import date, timedelta
 import json
 import re
 from pathlib import Path
+from statistics import median
 import sys
 import tempfile
 import unittest
@@ -13,6 +16,16 @@ import validate_nerivane_site_state as site
 
 
 class Stage3FourCardRotationTests(unittest.TestCase):
+    pruning_path = rules.M12 / "assets/pruning-follow-data.js"
+
+    def pruning_data(self):
+        body = (ROOT / self.pruning_path).read_text()
+        return json.loads(body.removeprefix("const pruningFollow = ").removesuffix(";\n"))
+
+    def pruning_signature(self, value):
+        data = b"const pruningFollow = " + json.dumps(value, ensure_ascii=False).encode() + b";\n"
+        return rules.skeleton(self.pruning_path, data)
+
     def test_exact_rotation_list_and_frozen_programs(self):
         self.assertEqual(len(rules.ROTATING), 12)
         for name in ("wall-chronology.js", "wall-crack.js", "pruning-follow.js",
@@ -118,16 +131,73 @@ class Stage3FourCardRotationTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 rules.skeleton(p,v)
 
-    def test_confirmed_january_observations_with_or_without_a_reference(self):
-        path = rules.M12 / "assets/pruning-follow-data.js"
-        initial = (ROOT / path).read_bytes()
-        visit = dict(date="2027-01-03", measured=30.8, predicted=30.785,
-                     difference=0.015, change=0.030)
+    def test_frozen_window_and_recent_sensitivity_use_the_same_restart_zero(self):
+        v = self.pruning_data()
+        anchor = v["anchor"]
+        rows = [r for r in v["wall"] if anchor["start"] <= r["date"] <= anchor["end"]]
+        dates = [(date(2026, 11, 28) + timedelta(days=i)).isoformat() for i in range(29)]
+        dates.remove("2026-12-17")
+        self.assertEqual([r["date"] for r in rows], dates)
+        self.assertEqual(anchor["n"], 28)
+        self.assertTrue(all(r["reason"] is None and r["native"] is None for r in rows))
+        variants = anchor["sensitivity"]
+        self.assertEqual(set(variants), {"hour", "day", "week", "phase", "local", "short"})
+        for key, (n, _, _) in variants.items():
+            self.assertEqual(n, 9 if key == "short" else 28)
+        recent = rows[-9:]
+        self.assertEqual(recent[0]["date"], "2026-12-18")
+        for i, series in enumerate(("raw", "corrected"), 1):
+            self.assertAlmostEqual(median(r[series] for r in rows), 0)
+            self.assertAlmostEqual(recent[0][series], -variants["hour"][i])
+            self.assertAlmostEqual(median(r[series] for r in recent) - recent[0][series],
+                                   variants["short"][i])
+
+    def test_reference_cannot_be_removed_recomputed_or_replaced(self):
+        original = self.pruning_data()
+        for path in (self.pruning_path, rules.M12 / "pages/pruning.html"):
+            self.assertEqual(rules.skeleton(path, (ROOT / path).read_bytes()),
+                             b"REVIEWED_PRUNING_HOURLY28_V1")
+        for field in ("anchor", "base_crack", "capture", "origin"):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                self.pruning_signature(dict(original, **{field: None}))
+        for mode in ("missing", "locked_fallback", "provisional", "provisional_fallback"):
+            with self.subTest(mode=mode), self.assertRaises(ValueError):
+                self.pruning_signature(dict(original, mode=mode))
+        with self.assertRaises(ValueError):
+            self.pruning_signature(dict(original, anchor=dict(start="2026-11-30", end="2026-12-27", n=28)))
+        with self.assertRaises(ValueError):
+            self.pruning_signature(dict(original, base_crack=dict(date="2026-12-27", mm=30.78)))
+        with self.assertRaises(ValueError):
+            self.pruning_signature(dict(original, forecast=original["forecast"][:-1]))
+        for method in original["anchor"]["sensitivity"]:
+            v = deepcopy(original)
+            v["anchor"]["sensitivity"][method][2] += 0.000001
+            with self.subTest(method=method), self.assertRaises(ValueError):
+                self.pruning_signature(v)
+        for field in ("lo", "mm", "hi"):
+            v = deepcopy(original)
+            v["forecast"][0][field] += 0.001
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                self.pruning_signature(v)
+        for day in ("2026-11-28", "2026-12-18", "2026-12-26"):
+            v = deepcopy(original)
+            next(r for r in v["wall"] if r["date"] == day)["raw"] += 0.01
+            with self.subTest(day=day), self.assertRaises(ValueError):
+                self.pruning_signature(v)
+
+    def test_confirmed_january_observations_keep_the_frozen_reference(self):
+        v = self.pruning_data()
+        initial = self.pruning_signature(v)
+        baseline = v["base_crack"]
+        predicted = v["forecast"][0]["mm"]
+        visit = dict(date="2027-01-03", measured=30.8, predicted=predicted,
+                     difference=30.8 - predicted, change=30.8 - baseline["mm"])
         later = dict(date="2027-01-31", measured=30.8, predicted=None,
-                     difference=None, change=0.030)
+                     difference=None, change=visit["change"])
         # These January visits form a self-contained scenario even after real visits are published.
-        baseline = dict(date="2026-12-27", mm=30.77)
-        anchor = dict(start="2026-11-30", end="2026-12-27", n=28)
+        for row in v["forecast"]:
+            row.update(observed=None, diff=None)
+        v["forecast"][0].update(observed=visit["measured"], diff=visit["difference"])
         milestones = [
             dict(date=day, horizon=horizon, nearby=None, change=None, difference=None,
                  measured=None, predicted=None, wall=None, wall_status="pending")
@@ -135,47 +205,41 @@ class Stage3FourCardRotationTests(unittest.TestCase):
                                  ("2027-01-26", 28), ("2027-03-23", 84))
         ]
         milestones[2]["nearby"] = dict(**later, delay=5)
-        v = dict(
+        v.update(
             actual=dict(start="2026-12-28", end="2026-12-29", nature="Essai local",
                         continuity="unchanged"),
-            anchor=anchor, awaiting_confirmation=False, base_crack=baseline,
-            beta=-0.14795608018181153, capture="2026-12-27T12:05:00+00:00",
+            awaiting_confirmation=False,
             crack=[dict(date=baseline["date"], value_mm=baseline["mm"]),
                    *(dict(date=r["date"], value_mm=r["measured"]) for r in (visit, later))],
             cutoff="2027-01-31", first=[visit, later],
-            forecast=[dict(date=visit["date"], mm=visit["predicted"], diff=visit["difference"],
-                           observed=visit["measured"], lo=None, hi=None)],
             latest_pre=baseline, left="2026-09-04", milestones=milestones, mode="locked",
-            origin="2026-12-27T12:00:00+00:00", post_count=2, post_visits=[visit, later],
+            post_count=2, post_visits=[visit, later],
             right="2027-03-23", scheduled=["2026-12-28", "2026-12-29"],
             slopes=dict(before=dict(n=0, value=None), after=dict(n=2, value=0.0)),
-            wall=[], wall_through=None,
+            wall=[r for r in v["wall"] if r["date"] <= "2026-12-26"],
+            wall_through="2026-12-26",
         )
-        for continuity, status, mode in (("unchanged","scored","locked"),
-                                         ("changed","continuity","locked"),
-                                         ("unknown","no_anchor","missing")):
+        for continuity, status in (("unchanged","scored"), ("changed","continuity"),
+                                   ("unknown","continuity")):
             v["actual"]["continuity"] = continuity
-            v["mode"] = mode
             for milestone in v["milestones"][:3]:
                 milestone.update(wall_status=status, wall=(
                     {"days":6, "raw":0.1, "corrected":0.05} if status=="scored" else None))
             v["milestones"][-1]["wall_status"] = "pending"
-            if mode=="missing":
-                v.update(anchor=None,base_crack=None,capture=None,origin=None,forecast=[])
-                for row in [visit,later,v["milestones"][2]["nearby"]]:
-                    row.update(change=None,predicted=None,difference=None)
-            data = b"const pruningFollow = "+json.dumps(v,ensure_ascii=False).encode()+b";\n"
-            self.assertEqual(rules.skeleton(path,initial),rules.skeleton(path,data),status)
+            self.assertEqual(initial, self.pruning_signature(v), status)
+        with self.assertRaises(ValueError):
+            self.pruning_signature(dict(v, mode="missing", anchor=None, base_crack=None,
+                                        capture=None, origin=None, forecast=[]))
         v["actual"]["private_source"] = "private"
         with self.assertRaises(ValueError):
             rules.pruning(v)
 
     def test_local_comparison_is_separate_from_scored_values(self):
-        body = (ROOT / rules.M12 / "assets/pruning-follow-data.js").read_text()
-        data = json.loads(body.removeprefix("const pruningFollow = ").removesuffix(";\n"))
-        row = data["wall"][-1]
-        row.update(raw=None, corrected=None, native=[0.6, 0.4], reason="continuity",
-                   local=[0.1, -0.02], local_start=data["wall"][-2]["date"])
+        data = self.pruning_data()
+        row = dict(date="2027-01-02", raw=None, corrected=None, native=[0.6, 0.4],
+                   reason="continuity", local=[0.1, -0.02], local_start="2027-01-01")
+        data["wall"] = [r for r in data["wall"] if r["date"] < row["date"]] + [row]
+        data["wall_through"] = row["date"]
         rules.pruning(data)
         row["raw"] = 0.1
         with self.assertRaises(ValueError):
