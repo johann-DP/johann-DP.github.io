@@ -35,8 +35,8 @@ function render(wall,{mode="both",actual=null,anchor=null,milestones=[]}={}){
   };
   get("follow-mode").value=mode;
   get("follow-range").value="28";
-  let traces=[];
-  const Plotly={react(chart,data){if(chart===get("pruning-wall-chart"))traces=data;}};
+  let traces=[],layout;
+  const Plotly={react(chart,data,options){if(chart===get("pruning-wall-chart")){traces=data;layout=options;}}};
   vm.runInNewContext(script,{pruningFollow,window:{Plotly},Plotly,Option:Element,
     document:{getElementById:get,createElement:()=>new Element(),createTextNode:s=>s},
     ResizeObserver:class {observe(){}}});
@@ -52,7 +52,7 @@ function render(wall,{mode="both",actual=null,anchor=null,milestones=[]}={}){
     box.value=date(day);box.handlers.change();
     return get("follow-wall-readout").textContent;
   }
-  return {point,detail,traces,get,panel:get("follow-wall-note").next};
+  return {point,detail,traces,layout,get,panel:get("follow-wall-note").next};
 }
 // Rounded illustrative fixture, an unobserved day, two resets and a weather gap.
 const rows=[local(16,1,.012,-1.169),local(18,18,0,0),local(19,18,-.175,null),
@@ -165,3 +165,13 @@ near(later.point(18,"corrected").y,-.010);
 assert.equal(later.point(28,"raw"),undefined);
 near(later.point(30,"raw").y,0);
 near(later.point(31,"corrected").y,-.4);
+
+// Un chantier sur une journée garde toute sa bande calendaire avec un seul libellé.
+const single=render([reference(26,1,2)],{actual:{...actual,end:date(28),continuity:"unchanged"},anchor});
+assert.ok(single.get("follow-status").textContent.startsWith("Élagage documenté le 28/12/2026. "));
+assert.equal(single.layout.annotations[0].text,"Élagage réalisé · 28/12");
+assert.equal(single.layout.shapes[0].x0,date(28));
+assert.equal(single.layout.shapes[0].x1,date(29));
+assert.match(single.get("follow-wall-note").textContent,/hausse.*vers la route.*baisse.*rapprochement du bâtiment/);
+assert.match(confirmed.get("follow-status").textContent,/du 28.12.2026 au 29.12.2026/);
+assert.equal(confirmed.layout.annotations[0].text,"Élagage réalisé · 28/12–29/12");
