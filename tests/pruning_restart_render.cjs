@@ -7,20 +7,27 @@ const script = fs.readFileSync(process.argv[2] || assets+"pruning-follow.js","ut
 const fixture = vm.runInNewContext(fs.readFileSync(assets+"pruning-follow-data.js","utf8")+";pruningFollow");
 
 class Element {
-  constructor(){this.textContent="";this.dataset={};this.handlers={};this.clientWidth=1000;}
-  add(){} append(...items){this.textContent+=items.join("");}
+  constructor(){this.children=[];this.dataset={};this.handlers={};this.clientWidth=1000;}
+  set textContent(value){this.children=[String(value)];}
+  get textContent(){return this.children.map(x=>x.textContent??x).join("");}
+  add(option){this.append(option);} append(...items){this.children.push(...items);}
+  after(sibling){this.next=sibling;}
+  find(id){return this.id===id?this:this.children.map(c=>c.find?.(id)).find(Boolean);}
+  setAttribute(name,value){this[name]=value;}
   addEventListener(event,fn){this.handlers[event]=fn;}
-  replaceChildren(){} querySelector(){return this;} closest(){return this;}
-  createTHead(){return this;} createTBody(){return this;} insertRow(){return this;}
-  insertCell(){return this;}
+  replaceChildren(...items){this.children=items;} querySelector(){return this;} closest(){return this;}
+  child(){const item=new Element();this.append(item);return item;}
+  createTHead(){return this.child();} createTBody(){return this.child();} insertRow(){return this.child();}
+  insertCell(){return this.child();}
 }
 
 const date=n=>"2026-12-"+String(n).padStart(2,"0");
 const local=(n,start,a,b)=>({date:date(n),local_start:date(start),local:[a,b],
   native:[-1883+a,b==null?null:-1884+b],raw:null,corrected:null,reason:"continuity"});
 const reference=(n,raw,corrected)=>({date:date(n),raw,corrected,reason:null,native:null});
-function render(wall,{mode="both",actual=null,anchor=null}={}){
-  const pruningFollow={...fixture,wall,actual,anchor,scheduled:[date(28),date(29)]};
+function render(wall,{mode="both",actual=null,anchor=null,milestones=[]}={}){
+  const pruningFollow={...fixture,wall,actual,anchor,milestones,scheduled:[date(28),date(29)],
+    mode:"provisional",origin:"2026-12-27T11:23:17+00:00"};
   const source=JSON.stringify(pruningFollow);
   const elements=new Map(), get=id=>{
     if(!elements.has(id))elements.set(id,new Element());
@@ -45,7 +52,7 @@ function render(wall,{mode="both",actual=null,anchor=null}={}){
     box.value=date(day);box.handlers.change();
     return get("follow-wall-readout").textContent;
   }
-  return {point,detail,traces};
+  return {point,detail,traces,get,panel:get("follow-wall-note").next};
 }
 // Rounded illustrative fixture, an unobserved day, two resets and a weather gap.
 const rows=[local(16,1,.012,-1.169),local(18,18,0,0),local(19,18,-.175,null),
@@ -112,3 +119,49 @@ near(uninterrupted.point(31,"corrected").y,-1.5);
 assert.doesNotMatch(uninterrupted.point(30,"raw").text,/Reprise/);
 assert.equal(uninterrupted.point(28,"raw"),undefined);
 assert.equal(render([{date:date(28),reason:"awaiting",native:[0,0]}]).traces.length,0);
+
+// Two independently centred series. The hourly alignment must not become
+// an equality between daily medians, or a segment drawn across the missing day.
+const frozen={start:"2026-11-28",end:date(26),n:28,method:"hourly28-v1",
+  break_day:date(17),resume:date(18),sensitivity:{
+    hour:[28,.040,.010],day:[28,0,.020],week:[28,.150,.080],
+    phase:[28,.060,.045],local:[28,.030,.002],short:[9,-.105,-.095]}};
+const fixed=[reference(16,.002,-.018),reference(18,-.040,-.010),reference(26,.105,.130)];
+assert.equal(anchored.panel,undefined);
+for(const mode of ["raw","corrected","both"]){
+  const {point,detail,traces,get,panel}=render(fixed,{mode,anchor:frozen});
+  for(const [key,before,resume] of [["raw",.002,-.040],["corrected",-.018,-.010]]){
+    if(mode!=="both" && mode!==key){assert.equal(point(18,key),undefined);continue;}
+    near(point(16,key).y,before);
+    assert.equal(point(17,key),undefined);
+    near(point(18,key).y,resume);
+    assert.equal(point(18,key).symbol,"circle-open");
+    assert.match(point(18,key).text,/Reprise après coupure/);
+  }
+  assert.ok(traces.every(t=>t.x[1]===null && t.y[1]===null && !t.line.dash));
+  assert.match(detail(18),/Reprise après coupure/);
+  assert.doesNotMatch(detail(18),/uniquement graphique/);
+  assert.match(get("follow-wall-note").textContent,/28.*28\/11\/2026.*26\/12\/2026.*17\/12/);
+  assert.doesNotMatch(get("follow-forecast-note").textContent+get("follow-metrics").textContent,/provisoire/i);
+  assert.match(panel.find("follow-reference-variants").textContent,/28\+0,040\+0,010.*9-0,105-0,095/);
+  assert.equal(panel.find("follow-sensitivity-range"),undefined);
+}
+const milestones=[{horizon:7,date:"2027-01-05",wall_status:"scored",wall:{days:7,raw:.070,corrected:.125}},
+  {horizon:14,date:"2027-01-12",wall_status:"pending",wall:null}];
+const scored=render(fixed,{actual:{...actual,continuity:"unchanged"},anchor:frozen,milestones});
+const view=scored.panel.find("follow-sensitivity-range");
+view.value="7";view.handlers.change();
+const variants=scored.panel.find("follow-reference-variants");
+assert.match(variants.textContent,/28\+0,070\+0,125.*28-0,040\+0,055.*9\+0,215\+0,230/);
+assert.match(scored.panel.find("follow-sensitivity-result").textContent,/signe.*sans correction/i);
+view.value="";view.handlers.change();
+assert.match(variants.textContent,/28\+0,040\+0,010/);
+assert.equal(render(fixed,{anchor:frozen,milestones}).panel.find("follow-sensitivity-range"),undefined);
+assert.equal(render(fixed,{actual,anchor:frozen,milestones}).panel.find("follow-sensitivity-range"),undefined);
+const later=render([...fixed,{date:date(28),reason:"work",native:[0,0]},local(30,30,0,0),local(31,30,.2,-.4)],
+  {actual,anchor:frozen});
+near(later.point(16,"corrected").y,-.018);
+near(later.point(18,"corrected").y,-.010);
+assert.equal(later.point(28,"raw"),undefined);
+near(later.point(30,"raw").y,0);
+near(later.point(31,"corrected").y,-.4);

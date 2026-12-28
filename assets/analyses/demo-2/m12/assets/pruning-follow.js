@@ -9,7 +9,8 @@
   const mm=(v,n=3)=>v==null?"—":v.toLocaleString("fr-FR",{minimumFractionDigits:n,maximumFractionDigits:n});
   const signed=v=>v==null?"—":(v>0?"+":"")+mm(v);
   const work=d.actual?[d.actual.start,d.actual.end]:d.scheduled;
-  const upcoming=!d.actual, lock=d.mode.startsWith("locked"), fallback=d.mode.endsWith("fallback");
+  const frozen=d.anchor?.method==="hourly28-v1"?d.anchor:null;
+  const upcoming=!d.actual, lock=d.mode.startsWith("locked")||Boolean(frozen && d.origin), fallback=d.mode.endsWith("fallback");
   const dates=work.map(date).join(" – ");
   const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
   const waiting=upcoming&&(d.awaiting_confirmation||today>=work[0]);
@@ -60,7 +61,10 @@
         periods.push(current);
       }
       const [raw,corrected]=row.local ?? [row.raw,row.corrected];
-      current.rows.push({date:row.date,raw,corrected,resumed:{}});
+      // The hourly offset is already included on both sides of this break.
+      // Mark the next complete day without pinning its value to the previous day.
+      const resumed=!row.local && row.date===frozen?.resume?{raw:true,corrected:Number.isFinite(corrected)}:{};
+      current.rows.push({date:row.date,raw,corrected,resumed});
     }
     // Per series, work outwards from the reference. A missing temperature
     // must not introduce a zero, move the raw series or fill a missing day.
@@ -95,7 +99,9 @@
   const wallPoints=new Map(periods.flatMap(p=>p.rows.map(r=>[r.date,r])));
   const restarts=periods.filter(p=>p.restart);
   const note=$("follow-wall-note");
-  note.textContent=d.anchor?
+  note.textContent=frozen?
+    "Chaque courbe a pour zéro sa médiane figée sur "+frozen.n+" journées complètes, du "+date(frozen.start)+" au "+date(frozen.end)+". Le "+date(frozen.break_day)+" est exclu. Les mesures horaires qui encadrent la coupure servent à raccorder les deux périodes. Le cercle vide marque la première journée complète après la reprise, le "+date(frozen.resume)+". Le mouvement pendant la coupure reste inconnu.":
+    d.anchor?
     "Le zéro de chaque courbe correspond à sa médiane sur "+d.anchor.n+" journées communes, du "+date(d.anchor.start)+" au "+date(d.anchor.end)+".":
     "Les 28 jours avant travaux ne fournissent pas les 14 journées comparables nécessaires pour évaluer un changement de niveau.";
   if(periods.some(p=>p.start)){
@@ -107,7 +113,8 @@
     if(restarts.length){
       const first=restarts[0].rows[0];
       const when=restarts.length===1 && first.resumed.raw && first.resumed.corrected?" le "+date(first.date):"";
-      note.append(" Après une remise à zéro, chaque courbe reprend au dernier niveau connu (cercle vide"+when+"). Le déplacement pendant la coupure reste inconnu.");
+      note.append(frozen?" Pour les périodes en pointillés, le raccord au dernier niveau connu est uniquement graphique.":
+        " Après une remise à zéro, chaque courbe reprend au dernier niveau connu (cercle vide"+when+"). Le déplacement pendant la coupure reste inconnu.");
     }
     const firstAfter=periods.find(p=>p.after);
     if(firstAfter?.shared){
@@ -116,6 +123,57 @@
       note.append(" Après les travaux, les pointillés ont leur propre origine. Aucun raccord ne traverse le chantier.");
     }
   }
+  function showSensitivity(anchor){
+    const panel=el("details");panel.id="follow-sensitivity";panel.className="technical";
+    const body=el("div");body.className="details-body";
+    panel.append(el("summary","Le choix du raccordement change-t-il le résultat ?"),body);
+    const variants=[
+      ["hour","Dernière mesure horaire avant la coupure et première après la reprise (méthode retenue)"],
+      ["day","Moyennes journalières du 16 et du 18 décembre"],
+      ["week","Moyennes des sept jours de chaque côté"],
+      ["phase","Médianes aux mêmes heures sur trois jours de chaque côté"],
+      ["local","Tendances prolongées jusqu’à la coupure à partir des 14 jours avant et des 9 jours après"],
+      ["short","Sans raccordement, du 18 au 26 décembre uniquement"]
+    ];
+    const scored=d.actual?.continuity==="unchanged"?d.milestones.filter(m=>m.wall && m.wall_status==="scored"):[];
+    const intro=el("p"), box=el("div"), result=el("p");
+    box.id="follow-reference-variants";result.id="follow-sensitivity-result";
+    result.setAttribute("aria-live","polite");
+    function compare(m){
+      intro.textContent=m?
+        "À J+"+m.horizon+" ("+date(m.date)+"), chaque écart correspond au niveau médian observé sur "+m.wall.days+" jours moins la référence de la ligne. Un écart positif indique un niveau supérieur à cette référence.":
+        "Le graphique utilise la première ligne comme référence. Pour comparer les méthodes dans ce tableau, on prend le "+date(anchor.resume)+" comme zéro pour chaque série. Une valeur positive indique une référence plus haute que le niveau de ce jour.";
+      const rows=variants.map(([id,label])=>{
+        const [days,raw,corrected]=anchor.sensitivity[id];
+        if(!m)return [label,days,raw,corrected];
+        const [,baseRaw,baseCorrected]=anchor.sensitivity.hour;
+        return [label,days,m.wall.raw+baseRaw-raw,m.wall.corrected+baseCorrected-corrected];
+      });
+      table(box,["Raccordement","Jours de référence","Sans correction (mm)","Avec correction (mm)"],
+        rows.map(([label,days,raw,corrected])=>[label,days,signed(raw),signed(corrected)]),"",
+        m?"Écart à la référence à J+"+m.horizon:"Niveaux de référence par rapport au "+date(anchor.resume));
+      const uncertain=[];
+      const spreads=["sans correction","avec correction"].map((name,i)=>{
+        const values=rows.map(row=>row[2+i]), lo=Math.min(...values), hi=Math.max(...values);
+        if(lo<=0 && hi>=0)uncertain.push(name);
+        return mm(hi-lo)+" mm "+name;
+      });
+      result.textContent="Sur ces six scénarios, l’écart entre les deux extrêmes atteint "+spreads.join(" et ")+". "+
+        (!m?"Si le signe de la variation après travaux dépend de la référence choisie, on ne pourra pas conclure à une hausse ou à une baisse.":
+          uncertain.length?"Le signe de la variation reste incertain "+uncertain.join(" et ")+". Le choix de la référence empêche de conclure à une hausse ou à une baisse.":
+          "Dans chaque série, toutes les méthodes donnent le même signe. Ce constat ne suffit pas à attribuer un changement à l’élagage.");
+    }
+    if(scored.length){
+      const filter=el("div"), label=el("label","Comparaison"), select=el("select");
+      filter.className="chart-filter";select.id="follow-sensitivity-range";label.htmlFor=select.id;
+      select.add(new Option("Références avant travaux",""));
+      for(const m of scored)select.add(new Option("Écart à J+"+m.horizon+" · "+date(m.date),String(m.horizon)));
+      select.addEventListener("change",()=>compare(scored.find(m=>String(m.horizon)===select.value)));
+      filter.append(label,select);body.append(filter);
+    }
+    body.append(intro,box,result);compare();note.after(panel);
+  }
+  if(frozen)showSensitivity(frozen);
   const wallSelect=$("follow-wall-date");
   d.wall.forEach(r=>wallSelect.add(new Option(date(r.date),r.date)));if(d.wall.length)wallSelect.value=d.wall.at(-1).date;
   function showDay(){
@@ -131,7 +189,9 @@
     }
     const pair=(raw,corrected)=>signed(raw)+" mm sans correction, "+(corrected==null?"correction thermique indisponible":signed(corrected)+" mm avec correction")+".";
     out.textContent="Sur le graphique, "+pair(point.raw,point.corrected);
-    if(point.resumed.raw || point.resumed.corrected)out.append(" Reprise après coupure. Le raccord est uniquement graphique.");
+    if(point.resumed.raw || point.resumed.corrected)out.append(r.date===frozen?.resume?
+      " Reprise après coupure. On rapproche les mesures horaires qui encadrent la coupure. Les niveaux des deux journées complètes peuvent donc différer.":
+      " Reprise après coupure. Le raccord est uniquement graphique.");
     if(r.local && (point.raw!==r.local[0] || point.corrected!==r.local[1])){
       out.append(" Dans la période ouverte le "+date(r.local_start)+", la variation depuis la première valeur disponible de chaque série est de "+pair(...r.local));
     }
