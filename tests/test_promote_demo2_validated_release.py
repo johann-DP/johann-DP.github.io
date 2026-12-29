@@ -510,7 +510,8 @@ class Demo2PromotionTests(unittest.TestCase):
             promoter._prepare_restart_thumbnail(self.site,[old_image],
                                                 {master:(self.figure_root/master).read_bytes(),restart:new_series},
                                                 [same_image_id])
-        for name in (raw, restart):
+        # A real S1 master must be paired with the weather used by its mixed correction.
+        for name in (raw, restart, "weather/complements/meteo_explorateur_toutes_mesures.html"):
             set_active_payload(self.site, name, (ROOT / promoter.ACTIVE_ROOT_RELATIVE / name).read_bytes())
         initial_figures = hashes(self.figure_root)
         outputs = {master: (self.figure_root / master).read_bytes(),
