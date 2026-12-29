@@ -129,15 +129,40 @@ class RestartBrowserTest(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(await js('document.getElementById("thermal-plot").data.find(t=>t.name==="Mesure quotidienne partielle").customdata.some(r=>r[0]===retainingWallRestart.coverage.raw_last_local.slice(0,10))'))
             await js('document.getElementById("latest-origin").click()')
             await ready("thermal",str(result["native"]))
-            endings=await js("""(() => {
+
+            checks=await js("""(() => {
               const p=document.getElementById("thermal-plot"),c=retainingWallRestart.coverage;
-              const last=n=>p.data.find(t=>t.name===n).customdata.filter(Boolean).at(-1)?.[0];
-              return [last("Mesure horaire"),c.last_closed_local,last("Après normalisation"),c.last_normalized_local];
+              const grey=p.data.find(t=>t.name==="Mesure horaire");
+              const green=p.data.find(t=>t.name==="Normalisation quotidienne");
+              const days=green.customdata.filter(Boolean);
+              return [grey.customdata.filter(Boolean).at(-1)?.[0],c.last_closed_local,
+                days.every(d=>d[0]<=c.last_complete_day&&d[2]>=20&&d[8]>=1&&d[8]<=7),
+                p.data.some(t=>t.name==="Reconstitution horaire"),days.length];
             })()""")
-            self.assertEqual(endings[0],endings[1])
-            expected=await js("""retainingWallRestart.rows.filter(r=>r[2]===Number(
-                document.getElementById("origin-select").value)&&r[6]!==null).at(-1)?.[0]??null""")
-            self.assertEqual(endings[2],expected)
+            self.assertEqual(checks[0], checks[1])
+            self.assertEqual(checks[2:4], [True,False])
+            if checks[4]:
+                await js('document.getElementById("show-projection").click()')
+                await ready("thermal",str(result["native"]))
+                error=await js("""(() => {
+                    const trace=n=>document.getElementById("thermal-plot").data.find(t=>t.name===n);
+                    const h=trace("Reconstitution horaire"), d=trace("Normalisation quotidienne");
+                    const days=new Map();
+                    h.customdata.forEach((v,i)=>{if(v){
+                      const key=v[0].slice(0,10);
+                      if(!days.has(key))days.set(key,[]);
+                      days.get(key).push(h.y[i]);
+                    }});
+                    const errors=d.customdata.map((v,i)=>{
+                      if(!v)return 0;
+                      const xs=days.get(v[0]).sort((a,b)=>a-b);
+                      if(xs.length!==v[2])return 1;
+                      const n=xs.length;
+                      return Math.abs(d.y[i]-(xs[Math.floor(n/2)]+xs[Math.floor((n-1)/2)])/2);
+                    });
+                    return Math.max(...errors);
+                })()""")
+                self.assertLess(error,1e-9)
 
             # Test a long gap followed by a second clock regression on a temporary copy.
             demo=profile / "next"
@@ -183,16 +208,18 @@ class RestartBrowserTest(unittest.IsolatedAsyncioTestCase):
               const rows=name=>document.getElementById("thermal-plot").data.find(t=>t.name===name)
                 .customdata.filter(r=>r&&r[0]==="2026-12-29").map(r=>r.slice(1,3));
               return [rows("Mesure quotidienne"),rows("Normalisation quotidienne"),
-                rows("Mesure quotidienne partielle"),rows("Normalisation quotidienne partielle")];
+                rows("Mesure quotidienne partielle"),document.getElementById("thermal-plot").data.some(t=>t.name==="Normalisation quotidienne partielle")];
             })()""")
-            self.assertEqual(mixed,[[],[],[[38,21],[39,2]],[[38,21],[39,2]]])
+            self.assertEqual(mixed,[[],[],[[38,21],[39,2]],False])
             await js('document.getElementById("latest-origin").click()')
             await ready("thermal","39")
             self.assertEqual(await js('document.getElementById("origin-select").value'), "39")
             self.assertEqual(await js("""document.getElementById("thermal-plot").data
-                .find(t=>t.name==="Après normalisation").customdata.filter(Boolean).map(r=>r[0])"""),
+                .find(t=>t.name==="Mesure horaire").customdata.filter(Boolean).map(r=>r[0])"""),
                 [row[0] for row in series["rows"] if row[2]==39])
 
+            self.assertTrue(await js('document.getElementById("mix-hourly").hidden'))
+            self.assertFalse(await js('document.getElementById("thermal-unavailable").hidden'))
             if width == 1280:
                 # Simulate receiving the updated HTML and a stale adjacent data file.
                 stale_page=profile / FIGURE.name

@@ -57,8 +57,8 @@
     {
       "path": "retaining-wall-sensor-processed-v2.html",
       "role": "responsive_html_master",
-      "sha256": "1135c93f248e861944bc1a01c1558aaf5295ec6a84a6a68326e8e54704ca3c4c",
-      "size_bytes": 16008279
+      "sha256": "e017eb6c2cc249ae03e50f1a0dbc6565a82b947c9deff2698c615bbfa92da446",
+      "size_bytes": 16251482
     },
     {
       "path": "retaining-wall-restart.js",

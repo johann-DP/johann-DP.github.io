@@ -121,7 +121,7 @@ PROCESSED_BASE_TEMPLATE_SHA256 = (
 # Explicitly reviewed presentation; legacy patch.template continues to identify
 # its immutable scientific source, not permission to replace the public shell.
 PROCESSED_CURRENT_TEMPLATE_SHA256 = (
-    "ea68f2e30946afbfec0ab41e7f4d6acd5c9e0ee5cf9be1b8da4578fa747b715d"
+    "35a422ceb2a1348e8fe684b8010f7fba9cd0611192599ae08983b76f35577326"
 )
 MAX_PROCESSED_PATCH_BYTES = 32 * 1024 * 1024
 MAX_PROCESSED_MASTER_BYTES = 40 * 1024 * 1024
@@ -1216,10 +1216,69 @@ def _processed_document(
     return payload_match, payload, review_match, review
 
 
+_MIXED_WEATHER = re.compile(
+    br'(<script id="mixed-weather" type="application/json">)([0-9eE+.\[\],nul\-]+)(</script>)'
+)
+MIXED_SOURCE = FIGURES / "weather/complements/meteo_explorateur_toutes_mesures.html"
+
+
+def mixed_weather_block(document: bytes) -> re.Match[bytes]:
+    return _one(_MIXED_WEATHER, document, "REFRESH_MIXED_WEATHER_BLOCK_INVALID")
+
+
+def mixed_weather(explorer: bytes) -> bytes:
+    """Summarize the public station independently of missing comparator hours."""
+    code = "REFRESH_MIXED_WEATHER_SOURCE_INVALID"
+    block = _one(_SCRIPT_PAYLOAD, explorer, code)
+    payload = _strict_json(block.group(2), code)
+    paris = ZoneInfo("Europe/Paris")
+    hours, light, support = {}, {}, {}
+    try:
+        outdoor, = (s["values"] for s in payload["series"] if s["name"] == "Outdoor Tem(°C)")
+        intensity, = (s["values"] for s in payload["series"] if s["name"] == "Light intensity")
+        for raw, temp, lux in zip(payload["times"], outdoor, intensity, strict=True):
+            stamp = datetime.fromisoformat(raw)
+            if stamp.utcoffset() != timedelta(hours=8):
+                raise RefreshError(code)
+            local = stamp.astimezone(paris)
+            if local.date().isoformat() < "2025-03-12":
+                continue
+            if temp is not None:
+                if not _number(temp):
+                    raise RefreshError(code)
+                hours.setdefault(int(stamp.timestamp() // 3600), []).append(temp)
+            if 9 <= local.hour <= 13 and local.minute < 5 and _number(lux):
+                light.setdefault(local.date(), {}).setdefault(local.hour, []).append(lux)
+    except (ValueError, KeyError, TypeError, OverflowError) as exc:
+        raise RefreshError(code) from exc
+    hourly, days = [], []
+    for hour, samples in sorted(hours.items()):
+        value = median(samples)
+        if -4.5 <= value <= 40.1:
+            hourly.append([hour, value])
+            local = datetime.fromtimestamp(hour * 3600, paris)
+            support.setdefault(local.date(), [0] * 4)[local.hour // 6] += 1
+    if not hourly:
+        raise RefreshError(code)
+    for day, counts in sorted(support.items()):
+        ok = all(min(support.get(day - timedelta(days=i), [0])) >= 4 for i in range(3))
+        samples = light.get(day, {})
+        brightness = None
+        if len(samples) == 5 and all(len(values) == 1 for values in samples.values()):
+            brightness = round(math.fsum(values[0] for values in samples.values()) / 5, 8)
+        days.append([int(day.strftime("%Y%m%d")), int(ok), brightness])
+    return _canonical_json([hourly, days])
+
+
+def with_mixed_weather(master: bytes, explorer: bytes) -> bytes:
+    return _replace_span(master, mixed_weather_block(master), mixed_weather(explorer))
+
+
 def processed_data_only_skeleton(document: bytes) -> bytes:
     payload_match, _, review_match, _ = _processed_document(document)
     result = _replace_span(document, review_match, b"__REVIEW_DIAGNOSTICS__")
-    return _replace_span(result, payload_match, b"__PROCESSED_SIGNAL_PAYLOAD__")
+    result = _replace_span(result, payload_match, b"__PROCESSED_SIGNAL_PAYLOAD__")
+    return _replace_span(result, mixed_weather_block(result), b"__MIXED_WEATHER__")
 
 
 def processed_template_sha256(document: bytes) -> str:
@@ -3839,6 +3898,11 @@ def build_staging(active_root: Path, ready_roots: Iterable[Path], *, manual: Map
         target_relative = FIGURES / relative
         target = active_root.joinpath(*target_relative.parts)
         staged[target_relative] = refresh_manual(target.read_bytes(), payload)
+    # The validated S1 view uses the very same weather generation as the explorer.
+    target = FIGURES / PROCESSED_TARGET
+    if MIXED_SOURCE in staged:
+        master = staged[target] if target in staged else (active_root / target).read_bytes()
+        staged[target] = with_mixed_weather(master, staged[MIXED_SOURCE])
     _stage_restart(active_root, candidates, staged)
     return staged
 
