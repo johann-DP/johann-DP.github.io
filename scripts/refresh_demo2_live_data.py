@@ -3900,8 +3900,9 @@ def build_staging(active_root: Path, ready_roots: Iterable[Path], *, manual: Map
         staged[target_relative] = refresh_manual(target.read_bytes(), payload)
     # The validated S1 view uses the very same weather generation as the explorer.
     target = FIGURES / PROCESSED_TARGET
-    if MIXED_SOURCE in staged and target in staged:
-        staged[target] = with_mixed_weather(staged[target], staged[MIXED_SOURCE])
+    if MIXED_SOURCE in staged:
+        master = staged[target] if target in staged else (active_root / target).read_bytes()
+        staged[target] = with_mixed_weather(master, staged[MIXED_SOURCE])
     _stage_restart(active_root, candidates, staged)
     return staged
 

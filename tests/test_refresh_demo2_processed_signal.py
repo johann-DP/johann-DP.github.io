@@ -9,6 +9,7 @@ from statistics import median
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -511,6 +512,30 @@ class ProcessedSignalRefreshTests(unittest.TestCase):
         self.assertEqual(refresh.processed_template_sha256(shortened),
                          refresh.processed_template_sha256(master))
         self.assertEqual(refresh.with_mixed_weather(shortened, source), master)
+
+        # La station peut être actualisée sans nouvelle livraison du signal traité,
+        # seule ou en même temps que la série de reprise.
+        target = refresh.FIGURES / refresh.PROCESSED_TARGET
+        js = refresh.FIGURES / refresh.restart_data.TARGET
+        raw = refresh.FIGURES / "retaining-wall-sensor-source-values.html"
+        with tempfile.TemporaryDirectory() as tmp:
+            active = Path(tmp)
+            for path, content in ((target, shortened), (refresh.MIXED_SOURCE, earlier),
+                                  (js, (ROOT / js).read_bytes()), (raw, (ROOT / raw).read_bytes())):
+                (active / path).parent.mkdir(parents=True, exist_ok=True)
+                (active / path).write_bytes(content)
+            for restart in (False, True):
+                candidates = {"complements/" + refresh.MIXED_SOURCE.name: source}
+                if restart:
+                    candidates[js.name] = (active / js).read_bytes()
+                with self.subTest(restart=restart), patch.object(
+                    refresh, "_ready_updates", return_value=(candidates, None)
+                ):
+                    staged = refresh.build_staging(active, [])
+                    self.assertEqual(staged[target], master)
+                    self.assertEqual(refresh.mixed_weather(staged[refresh.MIXED_SOURCE]), start)
+                    self.assertEqual(js in staged, restart)
+                    self.assertEqual((active / target).read_bytes(), shortened)
         with self.assertRaises(refresh.RefreshError):
             refresh.with_mixed_weather(master, b"<html></html>")
 
