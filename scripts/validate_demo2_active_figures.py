@@ -391,6 +391,13 @@ def validate_active_figure_tree(
             series = restart_data.read(restart)
             if sensor is not None:
                 restart_data.match_sensor(series, sensor)
+            if series is not None and processed is not None:
+                source = figure_root / "weather/complements/meteo_explorateur_toutes_mesures.html"
+                explorer = _read_regular(source, errors, "météo du comparateur")
+                if explorer is not None and live_refresh.mixed_weather_block(processed).group(2) != live_refresh.mixed_weather(explorer):
+                    errors.append("figure traitée D2-CAP : données thermiques différentes de la station")
+        except live_refresh.RefreshError as error:
+            errors.append(f"météo de la correction mixte invalide : {error}")
         except (ValueError, UnicodeError) as error:
             errors.append(f"données de reprise du comparateur invalides : {error}")
 
